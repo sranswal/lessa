@@ -1,7 +1,8 @@
 """Stable classroom identities and operator-approved video pairings."""
 
 import os
-from dataclasses import asdict, dataclass
+import json
+from dataclasses import asdict, dataclass, replace
 from uuid import UUID
 
 SANDBOX_AVATAR_ID = UUID('dd73ea75-1218-4ef3-92ce-606d5f7fbc0a')
@@ -20,8 +21,16 @@ class SubjectTeacher:
     avatar_provider: str = 'liveavatar'
     fallback: str = 'voice'
     presentation: str = 'whiteboard-led'
+    introduction: str = ''
+    visual_identity: str = ''
+    profile_image: str | None = None
+    candidate_avatar: str | None = None
+    pairing_approved: bool = False
+    revision: int = 0
 
     def approved_avatar(self):
+        if self.revision:
+            return UUID(self.candidate_avatar) if self.pairing_approved else None
         value = os.getenv(f'LESSA_AVATAR_PAIR_{self.subject_id.upper()}', '')
         avatar, _, voice = value.strip().partition(':')
         if voice != self.voice:
@@ -42,7 +51,12 @@ class SubjectTeacher:
                 mode = 'sandbox'
             elif sandbox == 'false' and avatar:
                 mode = 'approved'
-        return {**asdict(self), 'avatar_id': str(avatar) if avatar else None, 'video_mode': mode}
+        result = asdict(self)
+        result.pop('candidate_avatar')
+        result.pop('pairing_approved')
+        if self.candidate_avatar and not self.pairing_approved:
+            result['profile_image'] = None
+        return {**result, 'avatar_id': str(avatar) if avatar else None, 'video_mode': mode}
 
 
 TEACHERS = {teacher.subject_id: teacher for teacher in (
@@ -60,3 +74,10 @@ TEACHERS = {teacher.subject_id: teacher for teacher in (
 def scope_topic(subject_id):
     # Storage anchors satisfy the legacy thread foreign key outside the curriculum graph.
     return f'open-{subject_id}'
+
+
+def subject_teacher(conn, subject_id):
+    teacher = TEACHERS[subject_id]
+    row = conn.execute('SELECT profile,revision FROM teacher_profiles WHERE subject_id=?',
+                       (subject_id,)).fetchone()
+    return replace(teacher, **json.loads(row['profile']), revision=row['revision']) if row else teacher

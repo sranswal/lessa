@@ -5,6 +5,7 @@ import 'adaptive_workspace.dart';
 import 'lessa_theme.dart';
 import 'product_tour.dart';
 import 'teacher_dashboard.dart';
+import 'teacher_studio.dart';
 
 class LessaMark extends StatelessWidget {
   const LessaMark({super.key, this.width = 176});
@@ -289,6 +290,17 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
         appBar: AppBar(
           title: const LessaMark(width: 130),
           actions: [
+            TextButton.icon(
+              onPressed: _busy
+                  ? null
+                  : () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) => TeacherStudio(api: api),
+                      ),
+                    ),
+              icon: const Icon(Icons.video_camera_front_outlined),
+              label: const Text('Teacher Studio'),
+            ),
             TextButton.icon(
               onPressed: _busy ? null : _logout,
               icon: const Icon(Icons.logout),
@@ -583,13 +595,20 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
       _heading(subject['name'] as String),
       ListTile(
         contentPadding: EdgeInsets.zero,
-        leading: LessaBadge(
-          _subjectIcon(id),
-          color: brandPurple,
-          fill: brandMist,
-        ),
+        leading: teacher['profile_image'] is String
+            ? CircleAvatar(
+                backgroundImage: NetworkImage(
+                  teacher['profile_image'] as String,
+                ),
+                onBackgroundImageError: (_, _) {},
+              )
+            : LessaBadge(_subjectIcon(id), color: brandPurple, fill: brandMist),
         title: Text(teacher['name'] as String),
-        subtitle: Text(teacher['teaching_style'] as String),
+        subtitle: Text(
+          (teacher['introduction'] as String? ?? '').isNotEmpty
+              ? teacher['introduction'] as String
+              : teacher['teaching_style'] as String,
+        ),
       ),
       Wrap(
         spacing: 10,

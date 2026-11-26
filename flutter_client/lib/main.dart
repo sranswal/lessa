@@ -102,6 +102,8 @@ class _LessonPageState extends State<LessonPage>
   LiveTeacher? _liveTeacher;
   String? _videoSession;
   String? _videoMessage;
+  Json? _sessionTeacher;
+  bool _expandTeacher = false;
   Timer? _videoExpiry;
   Stopwatch? _videoClock;
   Duration? _videoDuration;
@@ -148,7 +150,7 @@ class _LessonPageState extends State<LessonPage>
   LessonState get _idle =>
       _mic != null || _demo ? LessonState.listening : LessonState.ready;
   String get _topic => widget.thread['last_topic'] as String;
-  Json? get _identity => widget.thread['teacher'] as Json?;
+  Json? get _identity => _sessionTeacher ?? widget.thread['teacher'] as Json?;
   String get _teacherName => _identity?['name'] as String? ?? 'Lessa';
   String? get _videoMode => _identity?['video_mode'] as String?;
   bool get _canShowVideo => _videoMode == 'approved' || _videoMode == 'sandbox';
@@ -201,6 +203,7 @@ class _LessonPageState extends State<LessonPage>
     try {
       final media = await widget.api.startTeacherVideo(
         widget.thread['id'] as String,
+        _identity?['revision'] as int? ?? 0,
       );
       final id = media['session_id'] as String;
       if (!_usable || generation != _videoGeneration) {
@@ -772,6 +775,15 @@ class _LessonPageState extends State<LessonPage>
     switch (event['type']) {
       case 'connected':
         setState(() {
+          if (event['teacher'] case final Json teacher) {
+            if (_liveTeacher != null &&
+                teacher['revision'] != _identity?['revision']) {
+              _stopVideo();
+              _videoMessage =
+                  'Teacher identity was updated. This class will continue in Voice.';
+            }
+            _sessionTeacher = teacher;
+          }
           _demo = event['mode'] == 'demo';
           _connected = true;
           _hasConnected = true;
@@ -1175,12 +1187,20 @@ class _LessonPageState extends State<LessonPage>
           )
         : null,
     body: ColoredBox(
-      color: const Color(0xffeae8f1),
+      color: _liveTeacher != null
+          ? const Color(0xff101219)
+          : const Color(0xffeae8f1),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: LayoutBuilder(
           builder: (context, size) {
             final wide = size.maxWidth >= 940;
+            final hasVideo = _liveTeacher != null;
+            final teacherFlex = !hasVideo
+                ? 32
+                : _expandTeacher
+                ? 50
+                : 39;
             final board = _boardWithExplanation(wide);
             final controls = _card(
               title: _liveTeacher != null && _videoMode == 'sandbox'
@@ -1189,7 +1209,15 @@ class _LessonPageState extends State<LessonPage>
               child: Column(
                 children: [
                   if (_liveTeacher case final teacher?)
-                    LiveTeacherSurface(key: _videoSurface, teacher: teacher),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: wide ? size.maxHeight * 0.68 : 420,
+                      ),
+                      child: LiveTeacherSurface(
+                        key: _videoSurface,
+                        teacher: teacher,
+                      ),
+                    ),
                   if (wide)
                     Expanded(child: _controls(inPageScroll: false))
                   else
@@ -1197,14 +1225,15 @@ class _LessonPageState extends State<LessonPage>
                 ],
               ),
               expand: wide,
+              video: hasVideo,
             );
             return wide
                 ? Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(flex: 68, child: board),
+                      Expanded(flex: 100 - teacherFlex, child: board),
                       const SizedBox(width: spaceMedium),
-                      Expanded(flex: 32, child: controls),
+                      Expanded(flex: teacherFlex, child: controls),
                     ],
                   )
                 : SingleChildScrollView(
@@ -1324,19 +1353,44 @@ class _LessonPageState extends State<LessonPage>
     required String title,
     required Widget child,
     required bool expand,
+    required bool video,
   }) => Card(
     margin: EdgeInsets.zero,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
-          child: Row(
-            children: [
-              Icon(Icons.graphic_eq_rounded, color: brandPurple, size: 20),
-              const SizedBox(width: spaceSmall),
-              Text(title, style: Theme.of(context).textTheme.titleMedium),
-            ],
+        ColoredBox(
+          color: video ? const Color(0xff181b24) : Colors.transparent,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
+            child: Row(
+              children: [
+                Icon(Icons.graphic_eq_rounded, color: brandPurple, size: 20),
+                const SizedBox(width: spaceSmall),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: video ? Colors.white : null,
+                    ),
+                  ),
+                ),
+                if (video && expand)
+                  IconButton(
+                    color: Colors.white70,
+                    tooltip: _expandTeacher
+                        ? 'Restore whiteboard width'
+                        : 'Expand teacher view',
+                    onPressed: () =>
+                        setState(() => _expandTeacher = !_expandTeacher),
+                    icon: Icon(
+                      _expandTeacher
+                          ? Icons.close_fullscreen
+                          : Icons.open_in_full,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
         const Divider(height: 1),

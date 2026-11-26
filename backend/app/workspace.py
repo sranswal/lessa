@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from pydantic import BaseModel, Field, SecretStr
 from . import curriculum, learner
 from .question_generation import generate_or_fallback
-from .subject_teachers import TEACHERS, scope_topic
+from .subject_teachers import TEACHERS, scope_topic, subject_teacher
 
 router = APIRouter(prefix='/api')
 ACTIVE_RUNS: dict[str, str] = {}
@@ -36,6 +36,11 @@ CREATE TABLE IF NOT EXISTS credentials (
   expires_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS subjects (id TEXT PRIMARY KEY, name TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS teacher_profiles (
+    subject_id TEXT PRIMARY KEY REFERENCES subjects(id),
+    profile TEXT NOT NULL,
+    revision INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS student_profiles (
   student_id TEXT PRIMARY KEY REFERENCES students(id), email TEXT NOT NULL UNIQUE,
   initials TEXT NOT NULL, academic_level TEXT NOT NULL, goal TEXT NOT NULL
@@ -576,7 +581,7 @@ def sign_out(token: str = Depends(bearer)):
 def catalog(student=Depends(current_student)):
     with db() as conn:
         return [
-            {**dict(subject), 'teacher': TEACHERS[subject['id']].public(), 'topics': [dict(t) for t in conn.execute(
+            {**dict(subject), 'teacher': subject_teacher(conn, subject['id']).public(), 'topics': [dict(t) for t in conn.execute(
                 "SELECT id, name FROM topics WHERE subject_id=? AND id IN ('pythagoras','linear','forces') ORDER BY rowid",
                 (subject['id'],)
             )], 'chapters': chapter_catalog(conn, subject['id'])}
@@ -724,7 +729,7 @@ def get_thread(thread_id: str, student=Depends(current_student)):
             'SELECT id,mode,started_at,ended_at,summary FROM lesson_runs WHERE thread_id=? ORDER BY rowid DESC',
             (thread_id,)
         )
-        return {**thread, 'teacher': TEACHERS[thread['subject_id']].public(),
+        return {**thread, 'teacher': subject_teacher(conn, thread['subject_id']).public(),
                 'messages': [dict(m) for m in messages],
                 'demo_mode': os.getenv('DEMO_MODE', 'true').lower() == 'true',
                 'context': previous_context(conn, thread_id), 'runs': [dict(r) for r in runs],
@@ -788,7 +793,7 @@ class LessonRun:
                                   (thread_id,)).fetchone()
             self.student_id, self.topic_id = thread['student_id'], thread['topic_id']
             self.chapter_id, self.concept_id = thread['chapter_id'], thread['concept_id']
-            self.teacher = TEACHERS[thread['subject_id']]
+            self.teacher = subject_teacher(conn, thread['subject_id'])
             self.open_subject = self.topic_id == scope_topic(self.teacher.subject_id)
             if self.open_subject:
                 self.context['recent_subject_classes'] = [dict(row) for row in conn.execute("""

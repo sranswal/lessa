@@ -25,6 +25,7 @@ from .board_operations import OPERATION_TOOL, apply_operations
 from .demo import SCENARIOS, clears_board, demo_drawing, scripted_demo
 from .teacher import teacher_prompt
 from .teaching import Level, TEACHING_TOOL, TeachingSession
+from .teacher_studio import router as studio_router
 from .workspace import ACTIVE_RUNS, LessonRun, db, initialize, owned_thread, postgres_url, router, student_for_token
 
 backend_dir = Path(__file__).resolve().parents[1]
@@ -56,11 +57,12 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
     allow_origin_regex=None if allowed_origins else r'https?://(?:localhost|127\.0\.0\.1)(?::\d+)?',
-    allow_methods=['GET', 'POST', 'PATCH', 'DELETE'],
+    allow_methods=['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
     allow_headers=['Authorization', 'Content-Type'],
 )
 app.include_router(router)
 app.include_router(avatar_router)
+app.include_router(studio_router)
 
 
 @app.exception_handler(RequestValidationError)
@@ -97,6 +99,7 @@ async def ready(ws, lock, teaching, mode, run):
     if run is not None:
         payload['board'] = run.board
         payload['learner'] = run.learner
+        payload['teacher'] = run.teacher.public()
     await send_safe(ws, lock, payload)
     if teaching.visible:
         await send_safe(ws, lock, teaching_snapshot(teaching, run))

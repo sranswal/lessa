@@ -10,7 +10,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Response
 
 from .workspace import current_student, db, owned_thread
-from .subject_teachers import SANDBOX_AVATAR_ID, TEACHERS
+from .subject_teachers import SANDBOX_AVATAR_ID, subject_teacher
 
 router = APIRouter(prefix='/api')
 API = 'https://api.liveavatar.com/v1/sessions'
@@ -22,10 +22,11 @@ class AvatarSettings:
     key: str
     avatar_id: UUID
     sandbox: bool
+    limit: int | None = None
 
     @property
     def duration(self) -> int:
-        return 60 if self.sandbox else MAX_SECONDS
+        return self.limit or (60 if self.sandbox else MAX_SECONDS)
 
 
 @dataclass
@@ -81,16 +82,23 @@ async def close_avatar_sessions():
 
 
 @router.post('/threads/{thread_id}/avatar')
-async def start_avatar(thread_id: str, response: Response, student=Depends(current_student)):
+async def start_avatar(thread_id: str, response: Response, revision: int | None = None,
+                       student=Depends(current_student)):
     with db() as conn:
         thread = owned_thread(conn, student['id'], thread_id)
+        teacher = subject_teacher(conn, thread['subject_id'])
     if thread['archived_at']:
         raise HTTPException(409, 'Restore the class before starting video.')
-    settings = _settings(TEACHERS[thread['subject_id']])
+    if revision is not None and teacher.revision != revision:
+        raise HTTPException(409, 'Teacher configuration changed. Reopen the class to use the updated pairing.')
+    settings = _settings(teacher)
     if settings is None:
         raise HTTPException(404, 'Live teacher video is unavailable on this server.')
+    return await start_lease(student['id'], thread_id, settings, response)
+
+
+async def start_lease(owner, thread_id, settings, response):
     key = settings.key
-    owner = student['id']
     if (previous := _leases.get(owner)) and previous.expires > monotonic():
         raise HTTPException(409, 'A teacher video session is already active. End it before retrying.')
     duration = settings.duration
@@ -132,7 +140,10 @@ async def start_avatar(thread_id: str, response: Response, student=Depends(curre
 
 @router.delete('/threads/{thread_id}/avatar/{session_id}', status_code=204)
 async def stop_avatar(thread_id: str, session_id: UUID, student=Depends(current_student)):
-    owner = student['id']
+    return await stop_lease(student['id'], thread_id, session_id)
+
+
+async def stop_lease(owner, thread_id, session_id):
     lease = _leases.get(owner)
     if lease is None or lease.thread_id != thread_id or lease.session_id != session_id:
         return Response(status_code=204)

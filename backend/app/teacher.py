@@ -97,6 +97,8 @@ def teacher_prompt(topic: str, level: str, context=None, board_items=None, learn
             'Never advance a structured lesson or add a learning-plan topic automatically. '
             'Ask first. Conversational tangents are welcome and do not change the curriculum.'
         )
+        if teacher.introduction:
+            parts.append(f'Use this as background for how you introduce yourself: {teacher.introduction}')
     if open_subject:
         parts.append(
             'This is an open subject conversation. The initial topic is a broad label or a saved '

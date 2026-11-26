@@ -152,8 +152,9 @@ class WorkspaceApi {
 
   Future<Json> thread(String id) async => await _request('threads/$id') as Json;
 
-  Future<Json> startTeacherVideo(String id) async =>
-      await _request('threads/$id/avatar', method: 'POST') as Json;
+  Future<Json> startTeacherVideo(String id, int revision) async =>
+      await _request('threads/$id/avatar?revision=$revision', method: 'POST')
+          as Json;
 
   Future<void> stopTeacherVideo(String id, String session) async {
     await _request('threads/$id/avatar/$session', method: 'DELETE');
@@ -163,6 +164,51 @@ class WorkspaceApi {
 
   Future<Json> teacherInsights() async =>
       await _request('learner/teacher-insights') as Json;
+
+  Future<Json> teacherStudio() async =>
+      await _request('teacher-studio') as Json;
+
+  Future<Json> studioAvatars() async =>
+      await _request('teacher-studio/avatars') as Json;
+
+  Future<Json> saveTeacher(String subject, Json profile) async =>
+      await _request(
+            'teacher-studio/teachers/$subject',
+            method: 'PUT',
+            data: profile,
+          )
+          as Json;
+
+  Future<Json> auditionVoice(
+    String voice,
+    String language, {
+    required bool authorizeCost,
+  }) async =>
+      await _request(
+            'teacher-studio/voice-audition',
+            method: 'POST',
+            data: {
+              'voice': voice,
+              'language': language,
+              'authorize_cost': authorizeCost,
+            },
+          )
+          as Json;
+
+  Future<Json> auditionAvatar(
+    String avatar, {
+    required bool authorizeCost,
+  }) async =>
+      await _request(
+            'teacher-studio/avatar-audition',
+            method: 'POST',
+            data: {'avatar_id': avatar, 'authorize_cost': authorizeCost},
+          )
+          as Json;
+
+  Future<void> stopAudition(String session) async {
+    await _request('teacher-studio/avatar-audition/$session', method: 'DELETE');
+  }
 
   Future<Json> targetedPractice([String? concept]) async =>
       await _request(

@@ -69,6 +69,16 @@ During a live rehearsal, compare the new `presentation_interrupted` and `present
 
 ## Verification
 
+### Teacher Studio
+
+Enable `LESSA_TEACHER_STUDIO=true` on the development backend and sign in with the provisioned teacher account. Open **Teacher Studio**, select a subject, and save the profile. The Studio writes versioned overrides to the existing workspace database. The classroom resolves those overrides through the same subject registry, and a live connection pins the identity it opened with.
+
+The Studio reads the account’s LiveAvatar catalog. Select a candidate to save a pending pairing. Compare the same short Gemini Live sample in English, Hindi, and Hinglish, then play it through the avatar to assess how the face and voice work together. Gemini generation and non-sandbox video each have separate consent dialogs. The sandbox identity is available for a 60-second technical rehearsal and cannot be assigned to a subject. Changing an approved face or voice returns the pairing to pending.
+
+For a physical writing trial, custom half-body capture with a visible tablet can establish how an asset frames the prop. Lite exposes listening, speech, and interruption, with no writing or gaze target controls. A separate tracked hand layer would require camera and tablet calibration and stable body anchors. A hybrid face-video and upper-body setup must additionally preserve identity at the camera seam, sync contact to the existing stroke timeline, and stop contact on interruption. Stock green-screen footage is suitable for testing background composition after the account and candidate are verified. It provides no pen-contact signal.
+
+### Earlier classroom milestone
+
 The backend suite passed 94 tests, including mocked sandbox and production requests, invalid configuration rejection, and lease teardown. Four Node bridge tests covered speech routing, interruption, readiness, teardown and diagnostic metadata. Eighteen Flutter tests passed in the isolated widget harness, including presentation ordering, stale cue suppression and reset. Flutter analysis and the production Web build passed.
 
 The scripted Pythagorean lesson ran in the in-app Chromium browser. The board displayed the triangle and its hypotenuse highlight, the follow-up used the same diagram, and reopening the class restored the board and transcript. The scripted session carried no provider video or spoken audio.
