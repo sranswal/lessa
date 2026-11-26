@@ -1,0 +1,699 @@
+[
+  {
+    "id": "real-numbers",
+    "title": "Real Numbers",
+    "concepts": [
+      {
+        "id": "prime-factorization",
+        "title": "Prime factorization",
+        "objective": "Write integers as products of primes",
+        "prerequisites": [],
+        "prompt": "What is the largest prime factor of 84?",
+        "expected": 7,
+        "explanation": "84 = 2² × 3 × 7."
+      },
+      {
+        "id": "fundamental-arithmetic",
+        "title": "Fundamental Theorem of Arithmetic",
+        "objective": "Use the uniqueness of prime factorization",
+        "prerequisites": [
+          "prime-factorization"
+        ],
+        "prompt": "Is the prime factorization of 60 unique up to order? Answer yes or no.",
+        "expected": "yes",
+        "explanation": "The theorem guarantees uniqueness up to order."
+      },
+      {
+        "id": "hcf-lcm",
+        "title": "HCF and LCM",
+        "objective": "Compare prime exponents to find common factors and multiples",
+        "prerequisites": [
+          "fundamental-arithmetic"
+        ],
+        "prompt": "What is the LCM of 12 and 18?",
+        "expected": 36,
+        "explanation": "Take the highest powers: 2² × 3²."
+      },
+      {
+        "id": "irrational-numbers",
+        "title": "Irrational numbers",
+        "objective": "Distinguish rational numbers from irrational numbers",
+        "prerequisites": [
+          "squares"
+        ],
+        "prompt": "Is √5 rational or irrational?",
+        "expected": "irrational",
+        "explanation": "5 is not a perfect square."
+      },
+      {
+        "id": "irrationality-proofs",
+        "title": "Proofs of irrationality",
+        "objective": "Use contradiction and prime divisibility for √2, √3 and √5",
+        "prerequisites": [
+          "irrational-numbers",
+          "fundamental-arithmetic"
+        ],
+        "prompt": "In the standard proof for √3, which prime divides both numerator and denominator?",
+        "expected": 3,
+        "explanation": "Squaring p/q = √3 gives p² = 3q². Then 3 divides p, and substitution gives 3 divides q."
+      }
+    ]
+  },
+  {
+    "id": "polynomials",
+    "title": "Polynomials",
+    "concepts": [
+      {
+        "id": "polynomial-degree",
+        "title": "Polynomial basics and degree",
+        "objective": "Identify the degree from the highest nonzero power",
+        "prerequisites": [],
+        "prompt": "What is the degree of 3x² − x + 2?",
+        "expected": 2,
+        "explanation": "The largest exponent with a nonzero coefficient is 2."
+      },
+      {
+        "id": "graph-zeroes",
+        "title": "Geometrical meaning of zeroes",
+        "objective": "Read zeroes from horizontal-axis intersections",
+        "prerequisites": [
+          "polynomial-degree",
+          "coordinates"
+        ],
+        "prompt": "If a graph crosses the x-axis at x = 4, what zero does that crossing show?",
+        "expected": 4,
+        "explanation": "At the crossing the polynomial value is zero."
+      },
+      {
+        "id": "quadratic-zeroes",
+        "title": "Zeroes of quadratic polynomials",
+        "objective": "Find zeroes using factors",
+        "prerequisites": [
+          "graph-zeroes"
+        ],
+        "prompt": "What is the positive zero of (x − 3)(x + 2)?",
+        "expected": 3,
+        "explanation": "The factor x − 3 vanishes at 3."
+      },
+      {
+        "id": "zeroes-coefficients",
+        "title": "Zeroes and coefficients",
+        "objective": "Relate the sum and product of quadratic zeroes to coefficients",
+        "prerequisites": [
+          "quadratic-zeroes"
+        ],
+        "prompt": "What is the sum of the zeroes of x² − 7x + 10?",
+        "expected": 7,
+        "explanation": "For ax² + bx + c the sum is −b/a."
+      }
+    ]
+  },
+  {
+    "id": "linear-equations",
+    "title": "Pair of Linear Equations in Two Variables",
+    "concepts": [
+      {
+        "id": "linear-pair",
+        "title": "Understanding a pair of linear equations",
+        "objective": "Check an ordered pair against both equations",
+        "prerequisites": [
+          "coordinates"
+        ],
+        "prompt": "Does (2, 1) solve x + y = 3 and x − y = 1? Answer yes or no.",
+        "expected": "yes",
+        "explanation": "Substitution gives 3 and 1 respectively."
+      },
+      {
+        "id": "linear-graphs",
+        "title": "Graphical interpretation",
+        "objective": "Match solutions with intersections of two lines",
+        "prerequisites": [
+          "linear-pair"
+        ],
+        "prompt": "How many solutions do two intersecting distinct lines have?",
+        "expected": 1,
+        "explanation": "Only the crossing point satisfies both equations."
+      },
+      {
+        "id": "linear-consistency",
+        "title": "Consistency of linear systems",
+        "objective": "Distinguish intersecting, parallel and coincident lines",
+        "prerequisites": [
+          "linear-graphs"
+        ],
+        "prompt": "How many solutions do distinct parallel lines have?",
+        "expected": 0,
+        "explanation": "Distinct parallel lines never intersect."
+      },
+      {
+        "id": "linear-substitution",
+        "title": "Substitution method",
+        "objective": "Replace one variable using the other equation",
+        "prerequisites": [
+          "linear-pair"
+        ],
+        "prompt": "If y = x + 2 and x + y = 8, find x.",
+        "expected": 3,
+        "explanation": "Substitute to get 2x + 2 = 8."
+      },
+      {
+        "id": "linear-elimination",
+        "title": "Elimination method",
+        "objective": "Combine equations to cancel one variable",
+        "prerequisites": [
+          "linear-pair"
+        ],
+        "prompt": "If x + y = 11 and x − y = 5, find x.",
+        "expected": 8,
+        "explanation": "Adding gives 2x = 16."
+      },
+      {
+        "id": "linear-models",
+        "title": "Applications of linear systems",
+        "objective": "Translate two constraints into simultaneous equations",
+        "prerequisites": [
+          "linear-elimination",
+          "linear-substitution"
+        ],
+        "prompt": "Two numbers add to 14 and differ by 4. What is the larger number?",
+        "expected": 9,
+        "explanation": "Adding the sum and difference gives twice the larger number."
+      }
+    ]
+  },
+  {
+    "id": "quadratic-equations",
+    "title": "Quadratic Equations",
+    "concepts": [
+      {
+        "id": "quadratic-standard",
+        "title": "Standard form",
+        "objective": "Recognize ax² + bx + c = 0 with nonzero a",
+        "prerequisites": [
+          "polynomial-degree"
+        ],
+        "prompt": "What is the leading coefficient of 4x² − 3x + 1 = 0?",
+        "expected": 4,
+        "explanation": "The coefficient of x² is 4."
+      },
+      {
+        "id": "quadratic-factor",
+        "title": "Solving by factorization",
+        "objective": "Use the zero-product property to find roots",
+        "prerequisites": [
+          "quadratic-standard",
+          "quadratic-zeroes"
+        ],
+        "prompt": "What is the larger root of x² − 5x + 6 = 0?",
+        "expected": 3,
+        "explanation": "The factors are x − 2 and x − 3."
+      },
+      {
+        "id": "quadratic-formula",
+        "title": "Quadratic formula",
+        "objective": "Compute real roots from the coefficients",
+        "prerequisites": [
+          "quadratic-standard"
+        ],
+        "prompt": "What is the larger root of 2x² − 3x − 2 = 0?",
+        "expected": 2,
+        "explanation": "The formula gives (3 ± 5)/4."
+      },
+      {
+        "id": "discriminant",
+        "title": "Nature of the roots",
+        "objective": "Use the discriminant to count real roots",
+        "prerequisites": [
+          "quadratic-formula"
+        ],
+        "prompt": "How many distinct real roots does x² + 4x + 4 = 0 have?",
+        "expected": 1,
+        "explanation": "Its discriminant is zero."
+      },
+      {
+        "id": "quadratic-models",
+        "title": "Applications of quadratic equations",
+        "objective": "Model a context and reject inadmissible solutions",
+        "prerequisites": [
+          "quadratic-factor",
+          "discriminant"
+        ],
+        "prompt": "A rectangle has width x and length x + 2. Its area is 48. Find its positive width.",
+        "expected": 6,
+        "explanation": "x² + 2x − 48 = (x − 6)(x + 8). Only 6 is positive."
+      }
+    ]
+  },
+  {
+    "id": "arithmetic-progressions",
+    "title": "Arithmetic Progressions",
+    "concepts": [
+      {
+        "id": "ap-difference",
+        "title": "Arithmetic sequences and common difference",
+        "objective": "Recognize a constant signed difference",
+        "prerequisites": [],
+        "prompt": "Find the common difference of 10, 7, 4, 1.",
+        "expected": -3,
+        "explanation": "Each term is 3 less than the previous one."
+      },
+      {
+        "id": "ap-term",
+        "title": "The nth term",
+        "objective": "Find terms and their positions with a + (n − 1)d",
+        "prerequisites": [
+          "ap-difference"
+        ],
+        "prompt": "Find the eighth term of 3, 7, 11, …",
+        "expected": 31,
+        "explanation": "3 + 7 × 4 = 31."
+      },
+      {
+        "id": "ap-sum",
+        "title": "Sum of the first n terms",
+        "objective": "Use the first and last terms to find a finite sum",
+        "prerequisites": [
+          "ap-term"
+        ],
+        "prompt": "Find the sum of the first ten positive integers.",
+        "expected": 55,
+        "explanation": "10 × (1 + 10)/2 = 55."
+      },
+      {
+        "id": "ap-models",
+        "title": "Applications of arithmetic progressions",
+        "objective": "Model regular changes and accumulated totals",
+        "prerequisites": [
+          "ap-term",
+          "ap-sum"
+        ],
+        "prompt": "You save ₹10 on day 1 and ₹5 more each following day. How much do you save on day 6 alone?",
+        "expected": 35,
+        "explanation": "The sixth amount is 10 + 5 × 5."
+      }
+    ]
+  },
+  {
+    "id": "triangles",
+    "title": "Triangles",
+    "concepts": [
+      {
+        "id": "similar-figures",
+        "title": "Similar figures",
+        "objective": "Compare corresponding lengths using a scale factor",
+        "prerequisites": [],
+        "prompt": "A shape has a 3 cm side. Its enlargement has a corresponding 9 cm side. Find the scale factor.",
+        "expected": 3,
+        "explanation": "Divide the image length by the original length."
+      },
+      {
+        "id": "similar-triangles",
+        "title": "Similar triangles",
+        "objective": "Match corresponding angles and sides in the correct order",
+        "prerequisites": [
+          "similar-figures"
+        ],
+        "prompt": "If ABC is similar to DEF in that order, which side corresponds to AC? Use the order from DEF.",
+        "expected": "df",
+        "explanation": "A corresponds to D and C corresponds to F."
+      },
+      {
+        "id": "bpt",
+        "title": "Basic Proportionality Theorem",
+        "objective": "Use a parallel segment to find proportional side divisions",
+        "prerequisites": [
+          "similar-triangles"
+        ],
+        "prompt": "D is on AB and E on AC, with DE parallel to BC. AD = 2, DB = 3, AE = 4. Find EC.",
+        "expected": 6,
+        "explanation": "AD/DB = AE/EC, so 2/3 = 4/EC."
+      },
+      {
+        "id": "bpt-converse",
+        "title": "Converse of the Basic Proportionality Theorem",
+        "objective": "Infer parallelism from equal division ratios",
+        "prerequisites": [
+          "bpt"
+        ],
+        "prompt": "D divides AB in ratio 2:3 and E divides AC in ratio 4:6 from A. Is DE parallel to BC? Answer yes or no.",
+        "expected": "yes",
+        "explanation": "The ratios are equal, so the converse applies."
+      },
+      {
+        "id": "triangle-aa",
+        "title": "AA similarity",
+        "objective": "Establish similarity using two matching angles",
+        "prerequisites": [
+          "similar-triangles"
+        ],
+        "prompt": "How many matching angle pairs are sufficient for AA similarity?",
+        "expected": 2,
+        "explanation": "The third angles then match by the triangle angle sum."
+      },
+      {
+        "id": "triangle-sss",
+        "title": "SSS similarity",
+        "objective": "Establish similarity using three proportional side pairs",
+        "prerequisites": [
+          "similar-triangles"
+        ],
+        "prompt": "Are triangles with sides 3, 4, 5 and 6, 8, 10 similar? Answer yes or no.",
+        "expected": "yes",
+        "explanation": "All three corresponding lengths have ratio 1:2."
+      },
+      {
+        "id": "triangle-sas",
+        "title": "SAS similarity",
+        "objective": "Match an included angle and its proportional adjacent sides",
+        "prerequisites": [
+          "similar-triangles"
+        ],
+        "prompt": "Two matching side ratios surround equal angles. Which criterion applies? Use AA, SSS or SAS.",
+        "expected": "sas",
+        "explanation": "SAS uses two proportional side pairs and the included angle."
+      },
+      {
+        "id": "triangle-applications",
+        "title": "Applications of triangle similarity",
+        "objective": "Use corresponding lengths in indirect measurement",
+        "prerequisites": [
+          "triangle-aa",
+          "triangle-sss",
+          "triangle-sas"
+        ],
+        "prompt": "A 2 m pole casts a 3 m shadow. A tower casts a 15 m shadow at the same time. Find its height in metres.",
+        "expected": 10,
+        "explanation": "The similar triangles give height/15 = 2/3."
+      }
+    ]
+  },
+  {
+    "id": "coordinate-geometry",
+    "title": "Coordinate Geometry",
+    "concepts": [
+      {
+        "id": "distance-formula",
+        "title": "Distance formula",
+        "objective": "Compute distance from horizontal and vertical differences",
+        "prerequisites": [
+          "coordinates",
+          "pythagoras"
+        ],
+        "prompt": "Find the distance from (1, 2) to (4, 6).",
+        "expected": 5,
+        "explanation": "The distance is √(3² + 4²) = 5."
+      },
+      {
+        "id": "section-formula",
+        "title": "Internal section formula and midpoint",
+        "objective": "Find weighted coordinates and the midpoint of a segment",
+        "prerequisites": [
+          "coordinates"
+        ],
+        "prompt": "Find the x-coordinate of the midpoint of (2, 3) and (8, 7).",
+        "expected": 5,
+        "explanation": "Average the x-coordinates: (2 + 8)/2."
+      }
+    ]
+  },
+  {
+    "id": "trigonometry",
+    "title": "Introduction to Trigonometry",
+    "concepts": [
+      {
+        "id": "trig-ratios",
+        "title": "Trigonometric ratios",
+        "objective": "Choose the correct ratio for a reference angle",
+        "prerequisites": [
+          "hypotenuse",
+          "similar-triangles"
+        ],
+        "prompt": "In a right triangle the opposite side is 3 and hypotenuse is 5. Give sine as a decimal.",
+        "expected": 0.6,
+        "explanation": "Sine is opposite divided by hypotenuse."
+      },
+      {
+        "id": "standard-angles",
+        "title": "Ratios at standard angles",
+        "objective": "Use exact values at 0°, 30°, 45°, 60° and 90° where defined",
+        "prerequisites": [
+          "trig-ratios"
+        ],
+        "prompt": "What is tan 45°?",
+        "expected": 1,
+        "explanation": "The legs of an isosceles right triangle are equal."
+      },
+      {
+        "id": "trig-relationships",
+        "title": "Relationships between ratios",
+        "objective": "Use reciprocal and quotient relationships",
+        "prerequisites": [
+          "trig-ratios"
+        ],
+        "prompt": "If cos θ = 0.5, what is sec θ?",
+        "expected": 2,
+        "explanation": "Secant is the reciprocal of cosine."
+      },
+      {
+        "id": "trig-identities",
+        "title": "Trigonometric identities",
+        "objective": "Use sin²θ + cos²θ = 1 and its consequences",
+        "prerequisites": [
+          "trig-relationships",
+          "pythagoras"
+        ],
+        "prompt": "For acute θ with sin θ = 0.8, find cos θ as a decimal.",
+        "expected": 0.6,
+        "explanation": "cos²θ = 1 − 0.64 = 0.36, and cosine is positive."
+      }
+    ]
+  },
+  {
+    "id": "trig-applications",
+    "title": "Some Applications of Trigonometry",
+    "concepts": [
+      {
+        "id": "line-of-sight",
+        "title": "Line of sight and viewing angles",
+        "objective": "Identify angles of elevation and depression from the horizontal",
+        "prerequisites": [
+          "trig-ratios"
+        ],
+        "prompt": "Looking down from a balcony, is the angle from the horizontal an elevation or depression?",
+        "expected": "depression",
+        "explanation": "A downward sight line makes an angle of depression."
+      },
+      {
+        "id": "heights-distances",
+        "title": "Heights and distances",
+        "objective": "Use one or two right triangles to solve measurement problems at 30°, 45° or 60°",
+        "prerequisites": [
+          "line-of-sight",
+          "standard-angles"
+        ],
+        "prompt": "A tower is viewed from 20 m away at 45° elevation. Find its height in metres above eye level.",
+        "expected": 20,
+        "explanation": "tan 45° = height/20 = 1."
+      }
+    ]
+  },
+  {
+    "id": "circles",
+    "title": "Circles",
+    "concepts": [
+      {
+        "id": "circle-tangent",
+        "title": "Tangents and secants",
+        "objective": "Distinguish one-point and two-point intersections with a circle",
+        "prerequisites": [],
+        "prompt": "How many points does a tangent share with the circle?",
+        "expected": 1,
+        "explanation": "A tangent meets the circle only at the point of contact."
+      },
+      {
+        "id": "tangent-radius",
+        "title": "Radius perpendicular to a tangent",
+        "objective": "Use the right angle at the point of contact",
+        "prerequisites": [
+          "circle-tangent",
+          "right-triangle"
+        ],
+        "prompt": "What angle in degrees does the tangent make with the radius at contact?",
+        "expected": 90,
+        "explanation": "The radius at contact is perpendicular to the tangent."
+      },
+      {
+        "id": "equal-tangents",
+        "title": "Tangents from an external point",
+        "objective": "Use the equality of tangent segment lengths",
+        "prerequisites": [
+          "tangent-radius"
+        ],
+        "prompt": "PA and PB are tangent segments from P. If PA = 8 cm, find PB in cm.",
+        "expected": 8,
+        "explanation": "Tangent segments from the same external point have equal lengths."
+      }
+    ]
+  },
+  {
+    "id": "circle-areas",
+    "title": "Areas Related to Circles",
+    "concepts": [
+      {
+        "id": "circle-measures",
+        "title": "Circumference and area foundations",
+        "objective": "Recall circle measures for sector problems",
+        "prerequisites": [],
+        "prompt": "Give the coefficient of π in the circumference of a circle of radius 4.",
+        "expected": 8,
+        "explanation": "Circumference is 2πr = 8π."
+      },
+      {
+        "id": "sector-arc",
+        "title": "Sectors and arc length",
+        "objective": "Scale circle area and circumference by the fraction of a turn",
+        "prerequisites": [
+          "circle-measures"
+        ],
+        "prompt": "Give the coefficient of π in the area of a 90° sector of radius 6.",
+        "expected": 9,
+        "explanation": "One quarter of 36π is 9π."
+      },
+      {
+        "id": "circle-segments",
+        "title": "Segments and combined plane figures",
+        "objective": "Find segment areas at 60°, 90° or 120° and solve combined area and perimeter problems",
+        "prerequisites": [
+          "sector-arc"
+        ],
+        "prompt": "A sector area is 30 cm² and its bounding triangle area is 12 cm². Find the minor segment area in cm².",
+        "expected": 18,
+        "explanation": "The segment area equals sector area minus triangle area."
+      }
+    ]
+  },
+  {
+    "id": "surface-volume",
+    "title": "Surface Areas and Volumes",
+    "concepts": [
+      {
+        "id": "solid-measures",
+        "title": "Measures of basic solids",
+        "objective": "Recall surface area and volume of constituent solids",
+        "prerequisites": [
+          "circle-measures"
+        ],
+        "prompt": "Give the coefficient of π in the volume of a cylinder of radius 2 and height 5.",
+        "expected": 20,
+        "explanation": "Cylinder volume is πr²h = 20π."
+      },
+      {
+        "id": "combined-surfaces",
+        "title": "Surface area of combined solids",
+        "objective": "Count only surfaces exposed after joining solids",
+        "prerequisites": [
+          "solid-measures"
+        ],
+        "prompt": "Two unit cubes share one entire face. What is the external surface area in square units?",
+        "expected": 10,
+        "explanation": "The two joined faces are internal, leaving 12 − 2 exposed faces."
+      },
+      {
+        "id": "combined-volumes",
+        "title": "Volume of combined solids",
+        "objective": "Add or subtract constituent volumes in context",
+        "prerequisites": [
+          "solid-measures"
+        ],
+        "prompt": "A cavity of volume 6 cm³ is removed from a block of volume 40 cm³. Find the remaining volume in cm³.",
+        "expected": 34,
+        "explanation": "Subtract the cavity volume from the original volume."
+      }
+    ]
+  },
+  {
+    "id": "statistics",
+    "title": "Statistics",
+    "concepts": [
+      {
+        "id": "grouped-data",
+        "title": "Grouped frequency distributions",
+        "objective": "Read frequencies and find class marks",
+        "prerequisites": [],
+        "prompt": "Find the class mark of the interval 20–30.",
+        "expected": 25,
+        "explanation": "The class mark is (20 + 30)/2."
+      },
+      {
+        "id": "grouped-mean",
+        "title": "Mean of grouped data",
+        "objective": "Compute a grouped mean using direct, assumed-mean and step-deviation methods",
+        "prerequisites": [
+          "grouped-data"
+        ],
+        "prompt": "Class marks 5 and 15 have frequencies 1 and 3. Find their grouped mean.",
+        "expected": 12.5,
+        "explanation": "Divide 5 × 1 + 15 × 3 by 4."
+      },
+      {
+        "id": "grouped-median",
+        "title": "Median of grouped data",
+        "objective": "Find the median class using cumulative frequency and interpolate",
+        "prerequisites": [
+          "grouped-data"
+        ],
+        "prompt": "If total frequency is 40, which cumulative-frequency threshold is used to locate the median class?",
+        "expected": 20,
+        "explanation": "The median class contains the N/2 position."
+      },
+      {
+        "id": "grouped-mode",
+        "title": "Mode of grouped data",
+        "objective": "Find the modal class and use neighbouring frequencies",
+        "prerequisites": [
+          "grouped-data"
+        ],
+        "prompt": "Successive classes have frequencies 4, 9 and 6. What is the frequency of the modal class?",
+        "expected": 9,
+        "explanation": "The modal class has the highest frequency."
+      }
+    ]
+  },
+  {
+    "id": "probability",
+    "title": "Probability",
+    "concepts": [
+      {
+        "id": "sample-space",
+        "title": "Equally likely outcomes and events",
+        "objective": "List elementary outcomes and identify favourable ones",
+        "prerequisites": [],
+        "prompt": "How many equally likely outcomes are there when rolling one fair six-sided die?",
+        "expected": 6,
+        "explanation": "The possible faces are 1 through 6."
+      },
+      {
+        "id": "classical-probability",
+        "title": "Classical probability",
+        "objective": "Divide the favourable outcome count by the total count",
+        "prerequisites": [
+          "sample-space"
+        ],
+        "prompt": "Give the probability of an even result on a fair six-sided die as a decimal.",
+        "expected": 0.5,
+        "explanation": "Three of the six equally likely outcomes are even."
+      },
+      {
+        "id": "complementary-events",
+        "title": "Complementary events",
+        "objective": "Use the range of probability and the complement rule",
+        "prerequisites": [
+          "classical-probability"
+        ],
+        "prompt": "If an event has probability 0.3, what is the probability of its complement?",
+        "expected": 0.7,
+        "explanation": "An event and its complement have probabilities summing to one."
+      }
+    ]
+  }
+]
