@@ -4,8 +4,8 @@ The existing classroom now shows a Flutter-painted teacher alongside the
 whiteboard. See [Product vision](PRODUCT_VISION.md) for the architecture and
 roadmap, and [README](README.md) for Demo and Live walkthroughs.
 
-- The checkout had no Git history. The pre-change source is preserved in the
-  sibling `lessa-submission-source-20261126-004504` checkpoint. The existing
+- The checkout originally had no Git history. The current source is tracked in
+  the local Git repository. The existing
   student database was left in place. The local preview uses a separate SQLite
   database.
 - Backend baseline passed all 86 tests. Flutter analysis passed and the
