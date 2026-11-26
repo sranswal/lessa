@@ -16,6 +16,7 @@ class TeachingState {
     this.objective,
     this.question, {
     this.reaction,
+    this.strategy,
   });
 
   final String topic;
@@ -23,6 +24,7 @@ class TeachingState {
   final String? objective;
   final String? question;
   final CheckReaction? reaction;
+  final String? strategy;
 
   static TeachingState? read(Map<String, dynamic> event) {
     if (event['type'] != 'teaching_state' || event['version'] != 1) return null;
@@ -46,6 +48,9 @@ class TeachingState {
       level,
       objective as String?,
       question as String?,
+      strategy: event['strategy'] is String
+          ? event['strategy'] as String
+          : null,
       reaction: switch (event['outcome']) {
         'correct' => CheckReaction.correct,
         'incorrect' => CheckReaction.incorrect,

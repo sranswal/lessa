@@ -5,6 +5,7 @@ import 'dart:js_interop';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:record/record.dart';
 
 import 'lessa_theme.dart';
@@ -79,12 +80,20 @@ class LessonPage extends StatefulWidget {
   State<LessonPage> createState() => _LessonPageState();
 }
 
-class _LessonPageState extends State<LessonPage> {
+class _LessonPageState extends State<LessonPage>
+    with SingleTickerProviderStateMixin {
   final _composer = TextEditingController();
   final _record = AudioRecorder();
   final _board = <BoardItem>[];
   final _boardRevision = BoardRevision();
   final _lessonTimeline = PresentationTimeline();
+  late final Ticker _inkTicker = createTicker((_) {
+    setState(_lessonTimeline.settleMotions);
+    if (_lessonTimeline.motions.isEmpty) {
+      _inkTicker.stop();
+      _present();
+    }
+  });
   Timer? _boardTimer;
   Timer? _interruptionTimer;
   Timer? _focusTimer;
@@ -162,7 +171,11 @@ class _LessonPageState extends State<LessonPage> {
       onAmplitude: (_) {},
       onError: _showError,
     );
-    if (widget.thread['start'] == true ||
+    if (widget.thread['start_video'] == true && _videoMode == 'approved') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_usable) unawaited(_startVideoLesson());
+      });
+    } else if (widget.thread['start'] == true ||
         (widget.voiceCheck && widget.thread['demo_mode'] == false)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_usable) {
@@ -177,6 +190,8 @@ class _LessonPageState extends State<LessonPage> {
       return;
     }
     markTeacherTiming('requested');
+    final playback = _connected ? null : _prepareVoice();
+    final permission = _connected ? null : _requestMic();
     final generation = ++_videoGeneration;
     final clock = _videoClock = Stopwatch()..start();
     setState(() {
@@ -209,7 +224,17 @@ class _LessonPageState extends State<LessonPage> {
           }
         });
       });
-      if (!await ready.future.timeout(const Duration(seconds: 17))) return;
+      if (!await ready.future.timeout(const Duration(seconds: 17))) {
+        if (_usable &&
+            !_connected &&
+            !_openingVideo &&
+            _videoSession == null &&
+            generation + 1 == _videoGeneration &&
+            _videoMessage != null) {
+          await _startLesson(playback: playback, permission: permission);
+        }
+        return;
+      }
       if (!_usable || generation != _videoGeneration) return;
       setState(() {
         _openingVideo = false;
@@ -217,7 +242,9 @@ class _LessonPageState extends State<LessonPage> {
             ? 'LiveAvatar technical preview · provider face · up to 60 seconds'
             : null;
       });
-      if (!_connected) await _startLesson();
+      if (!_connected) {
+        await _startLesson(playback: playback, permission: permission);
+      }
     } catch (error) {
       if (!_usable || generation != _videoGeneration) return;
       _stopVideo();
@@ -225,8 +252,11 @@ class _LessonPageState extends State<LessonPage> {
         _openingVideo = false;
         _videoMessage = error is WorkspaceException && error.status == 404
             ? 'Teacher video is not configured. Voice and Chat Mode are available.'
-            : 'Teacher video could not connect. Retry or start a voice lesson.';
+            : 'Teacher video could not connect.';
       });
+      if (!_connected) {
+        await _startLesson(playback: playback, permission: permission);
+      }
     }
   }
 
@@ -248,12 +278,17 @@ class _LessonPageState extends State<LessonPage> {
       case 'sound_required':
         setState(() => _enableVideoSound = true);
       case 'error':
+      case 'provider_disconnected':
+      case 'media_failure':
+      case 'bridge_failure':
+      case 'startup_timeout':
       case 'expired':
         final duration = _videoDuration;
         final elapsed = _videoClock?.elapsed;
         final expired =
             event == 'expired' ||
-            (duration != null &&
+            (event == 'provider_disconnected' &&
+                duration != null &&
                 elapsed != null &&
                 elapsed >= duration - const Duration(seconds: 3));
         final connected = _connected;
@@ -266,7 +301,14 @@ class _LessonPageState extends State<LessonPage> {
               ? (_videoMode == 'sandbox'
                     ? 'Sandbox preview ended.'
                     : 'Teacher video time limit reached.')
-              : 'Teacher video disconnected before its time limit.';
+              : switch (event) {
+                  'media_failure' => 'Teacher video lost its media connection.',
+                  'bridge_failure' =>
+                    'Teacher video lost its audio connection.',
+                  'startup_timeout' =>
+                    'Teacher video took too long to connect.',
+                  _ => 'Teacher video disconnected before its time limit.',
+                };
           if (connected) {
             _videoMessage =
                 '$_videoMessage Voice continues with the next reply.';
@@ -286,6 +328,7 @@ class _LessonPageState extends State<LessonPage> {
   }
 
   void _stopVideo() {
+    if (_liveTeacher != null) markTeacherTiming('surface_closed');
     _videoGeneration++;
     _videoExpiry?.cancel();
     _videoExpiry = null;
@@ -303,32 +346,43 @@ class _LessonPageState extends State<LessonPage> {
   }
 
   void _present({TeacherAction? action}) {
-    final teacher = _liveTeacher;
-    if (teacher == null) return;
     final thinking = _state == LessonState.thinking;
     final reaction = _teaching?.reaction;
-    teacher.present(
+    final active = _lessonTimeline.motions.lastOrNull;
+    final element = active?.elementId ?? _boardFocus;
+    _liveTeacher?.present(
       TeachingPresentation(
         speech: switch (_state) {
           LessonState.interrupted => TeacherSpeech.interrupted,
           _ when _speaking => TeacherSpeech.speaking,
+          _ when thinking => TeacherSpeech.thinking,
+          _ when !_teacherClosed => TeacherSpeech.pausing,
+          _ when _teaching?.question != null => TeacherSpeech.waiting,
           _ when _mic != null => TeacherSpeech.listening,
           _ => TeacherSpeech.silent,
         },
-        attention: _boardFocus != null
-            ? TeacherAttention.whiteboard
-            : (thinking ? TeacherAttention.thinking : TeacherAttention.student),
+        attention: element != null
+            ? TeacherAttention.boardElement
+            : TeacherAttention.student,
         action:
             action ??
-            (_boardFocus != null
-                ? TeacherAction.highlighting
-                : reaction != null
-                ? TeacherAction.feedback
-                : _teaching?.question != null
-                ? TeacherAction.asking
-                : thinking
-                ? TeacherAction.thinking
-                : TeacherAction.explaining),
+            switch (active?.action) {
+              BoardPresentationAction.demonstrate => TeacherAction.drawing,
+              BoardPresentationAction.write => TeacherAction.writing,
+              BoardPresentationAction.highlight => TeacherAction.highlighting,
+              null => switch (_teaching?.strategy) {
+                'demonstrate' => TeacherAction.demonstrating,
+                'simplify' => TeacherAction.simplifying,
+                'correct_misconception' => TeacherAction.correcting,
+                'recap' => TeacherAction.recapping,
+                _ when reaction == CheckReaction.correct =>
+                  TeacherAction.encouraging,
+                _ when reaction == CheckReaction.incorrect =>
+                  TeacherAction.correcting,
+                _ when _teaching?.question != null => TeacherAction.asking,
+                _ => TeacherAction.explaining,
+              },
+            },
         expression: switch (reaction) {
           CheckReaction.correct => TeacherExpression.encouraging,
           CheckReaction.incorrect => TeacherExpression.thoughtful,
@@ -339,7 +393,7 @@ class _LessonPageState extends State<LessonPage> {
                       ? TeacherExpression.attentive
                       : TeacherExpression.neutral),
         },
-        boardElement: _boardFocus,
+        boardElement: element,
       ),
     );
   }
@@ -384,7 +438,11 @@ class _LessonPageState extends State<LessonPage> {
     }
   }
 
-  Future<void> _startLesson({bool voice = true}) async {
+  Future<void> _startLesson({
+    bool voice = true,
+    Future<bool>? playback,
+    Future<bool>? permission,
+  }) async {
     if (_busy || _openingVideo || _connected) return;
     if (voice && widget.thread['demo_mode'] == true) {
       _showError(
@@ -402,10 +460,11 @@ class _LessonPageState extends State<LessonPage> {
       _chat = !voice;
     });
     // Start Chrome audio setup and request capture from the Start Learning gesture.
-    final playback = voice && _liveTeacher == null
-        ? _prepareVoice()
-        : Future.value(voice);
-    final permission = voice ? _requestMic() : Future.value(false);
+    final preparePlayback =
+        playback ??
+        (voice && _liveTeacher == null ? _prepareVoice() : Future.value(voice));
+    final requestPermission =
+        permission ?? (voice ? _requestMic() : Future.value(false));
     try {
       await _stoppingMic;
       if (!_usable) return;
@@ -423,12 +482,12 @@ class _LessonPageState extends State<LessonPage> {
         token: widget.api.token!,
       );
       if (!await ready.future.timeout(const Duration(seconds: 20))) return;
-      final canPlay = await playback;
+      final canPlay = await preparePlayback;
       if (voice && !_startWithCheck && !_hasGreeted) {
         _hasGreeted = true;
         _socket.send({'type': 'start_greeting'});
       }
-      final canRecord = await permission;
+      final canRecord = await requestPermission;
       if (canRecord && _usable) await _refreshInputs();
       if (voice && _startWithCheck && _usable && _connected) {
         _requestVoiceCheck();
@@ -752,6 +811,7 @@ class _LessonPageState extends State<LessonPage> {
           });
         }
       case 'thinking':
+        markTeacherTiming('thinking_received');
         if (!_speaking && _state != LessonState.error) {
           setState(() => _state = LessonState.thinking);
         }
@@ -774,6 +834,9 @@ class _LessonPageState extends State<LessonPage> {
         if (event['data'] case final String encoded
             when event['sample_rate'] == 24000) {
           try {
+            if (!_voiceTurn && !_videoTurn) {
+              markTeacherTiming('first_audio_received');
+            }
             if (_liveTeacher case final teacher?
                 when !_openingVideo && !_voiceTurn) {
               _videoTurn = true;
@@ -791,6 +854,7 @@ class _LessonPageState extends State<LessonPage> {
         _recordPresentation(
           _lessonTimeline.signal(PresentationSignal.interrupted),
         );
+        _inkTicker.stop();
         _audio.cancel();
         _liveTeacher?.interrupt();
         _videoTurn = false;
@@ -839,6 +903,7 @@ class _LessonPageState extends State<LessonPage> {
   }
 
   void _restoreBoard(Object? document) {
+    _lessonTimeline.cancelMotions();
     restoreBoardDocument(_board, _boardRevision, document);
   }
 
@@ -878,6 +943,7 @@ class _LessonPageState extends State<LessonPage> {
       }
     });
     if (cue case final applied?) {
+      if (applied.motion != null && !_inkTicker.isActive) _inkTicker.start();
       _recordPresentation(applied);
       _present(
         action: switch (applied.boardAction) {
@@ -893,7 +959,7 @@ class _LessonPageState extends State<LessonPage> {
   }
 
   void _recordPresentation(PresentationCue cue) {
-    if (_liveTeacher != null) markTeacherTiming(cue.signal.mark);
+    markTeacherTiming(cue.signal.mark);
     _debug(
       '${cue.signal.mark} at ${cue.elapsed.inMilliseconds}ms '
       '(presentation ${cue.sequence}, epoch ${cue.epoch})',
@@ -907,6 +973,7 @@ class _LessonPageState extends State<LessonPage> {
     _boardTimer?.cancel();
     _boardTimer = null;
     _lessonTimeline.clear();
+    _inkTicker.stop();
   }
 
   void _requestVoiceCheck() {
@@ -952,6 +1019,7 @@ class _LessonPageState extends State<LessonPage> {
       _browserMediaDevices?.removeEventListener('devicechange', listener);
     }
     _cancelBoardUpdates();
+    _inkTicker.dispose();
     _stopVideo();
     unawaited(_socket.close());
     unawaited(_stopMic().whenComplete(_record.dispose));
@@ -1010,9 +1078,7 @@ class _LessonPageState extends State<LessonPage> {
                   FilledButton.tonalIcon(
                     onPressed: _busy ? null : _toggleMic,
                     icon: Icon(_mic == null ? Icons.mic_off : Icons.mic),
-                    label: Text(
-                      _mic == null ? 'Enable microphone' : 'Mute microphone',
-                    ),
+                    label: Text(_mic == null ? 'Mic off' : 'Mic on'),
                   ),
                   FilledButton.tonalIcon(
                     onPressed: () {
@@ -1026,7 +1092,7 @@ class _LessonPageState extends State<LessonPage> {
                     icon: Icon(
                       _tutorMuted ? Icons.volume_off : Icons.volume_up,
                     ),
-                    label: Text(_tutorMuted ? 'Unmute tutor' : 'Mute tutor'),
+                    label: Text(_tutorMuted ? 'Tutor muted' : 'Tutor sound'),
                   ),
                   if (_inputs.isNotEmpty)
                     PopupMenuButton<String>(
@@ -1054,15 +1120,39 @@ class _LessonPageState extends State<LessonPage> {
                       ],
                     ),
                 ],
+                if (_canShowVideo && !_chat && !_demo)
+                  IconButton(
+                    tooltip: _liveTeacher == null
+                        ? 'Enable teacher video'
+                        : 'Turn off teacher video',
+                    icon: Icon(
+                      _liveTeacher == null
+                          ? Icons.videocam_off_outlined
+                          : Icons.videocam_outlined,
+                    ),
+                    onPressed:
+                        _busy ||
+                            _openingVideo ||
+                            _speaking ||
+                            _state == LessonState.thinking
+                        ? null
+                        : _liveTeacher == null
+                        ? _startVideoLesson
+                        : () {
+                            setState(() {
+                              _stopVideo();
+                              _videoMessage = null;
+                            });
+                            unawaited(_prepareVoice());
+                          },
+                  ),
                 if (!_demo)
                   OutlinedButton.icon(
                     onPressed: _busy ? null : () => _switchInteraction(!_chat),
                     icon: Icon(
                       _chat ? Icons.mic_none : Icons.chat_bubble_outline,
                     ),
-                    label: Text(
-                      _chat ? 'Return to Voice Mode' : 'Switch to Chat Mode',
-                    ),
+                    label: Text(_chat ? 'Voice' : 'Chat'),
                   ),
                 IconButton(
                   onPressed: () => setState(() => _captions = !_captions),
@@ -1077,63 +1167,79 @@ class _LessonPageState extends State<LessonPage> {
             ),
           )
         : MediaQuery.sizeOf(context).width < 972 &&
-              widget.thread['demo_mode'] != true
+              widget.thread['demo_mode'] != true &&
+              _videoMode != 'approved'
         ? SafeArea(
             minimum: const EdgeInsets.all(spaceMedium),
             child: _startVoiceButton(),
           )
         : null,
-    body: Padding(
-      padding: const EdgeInsets.all(16),
-      child: LayoutBuilder(
-        builder: (context, size) {
-          final wide = size.maxWidth >= 940;
-          final board = _boardWithExplanation(wide);
-          final controls = _card(
-            title: _liveTeacher != null && _videoMode == 'sandbox'
-                ? 'LiveAvatar preview'
-                : _teacherName,
-            child: Column(
-              children: [
-                if (_liveTeacher case final teacher?)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-                    child: LiveTeacherSurface(
-                      key: _videoSurface,
-                      teacher: teacher,
-                    ),
-                  ),
-                if (wide)
-                  Expanded(child: _controls(inPageScroll: false))
-                else
-                  _controls(inPageScroll: true),
-              ],
-            ),
-            expand: wide,
-          );
-          return wide
-              ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(flex: 74, child: board),
-                    const SizedBox(width: spaceMedium),
-                    Expanded(flex: 26, child: controls),
-                  ],
-                )
-              : SingleChildScrollView(
-                  child: Column(
+    body: ColoredBox(
+      color: const Color(0xffeae8f1),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: LayoutBuilder(
+          builder: (context, size) {
+            final wide = size.maxWidth >= 940;
+            final board = _boardWithExplanation(wide);
+            final controls = _card(
+              title: _liveTeacher != null && _videoMode == 'sandbox'
+                  ? 'LiveAvatar preview'
+                  : _teacherName,
+              child: Column(
+                children: [
+                  if (_liveTeacher case final teacher?)
+                    LiveTeacherSurface(key: _videoSurface, teacher: teacher),
+                  if (wide)
+                    Expanded(child: _controls(inPageScroll: false))
+                  else
+                    _controls(inPageScroll: true),
+                ],
+              ),
+              expand: wide,
+            );
+            return wide
+                ? Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: spaceMedium,
-                    children: [board, controls],
-                  ),
-                );
-        },
+                    children: [
+                      Expanded(flex: 68, child: board),
+                      const SizedBox(width: spaceMedium),
+                      Expanded(flex: 32, child: controls),
+                    ],
+                  )
+                : SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: spaceMedium,
+                      children: [board, controls],
+                    ),
+                  );
+          },
+        ),
       ),
     ),
   );
 
   Widget _boardWithExplanation(bool wide) {
-    final board = Whiteboard(items: _board, inPageScroll: !wide);
+    final animate = !MediaQuery.disableAnimationsOf(context);
+    final motions = _lessonTimeline.motions;
+    final now = _lessonTimeline.elapsed;
+    final board = Whiteboard(
+      items: _board,
+      inPageScroll: !wide,
+      inkProgress: {
+        if (animate)
+          for (final motion in motions)
+            if (motion.action != BoardPresentationAction.highlight)
+              motion.elementId: motion.progressAt(now),
+      },
+      highlightProgress: {
+        if (animate)
+          for (final motion in motions)
+            if (motion.action == BoardPresentationAction.highlight)
+              motion.elementId: motion.progressAt(now),
+      },
+    );
     final completed = _history.reversed
         .where((m) => m['role'] == 'tutor')
         .firstOrNull;
@@ -1208,7 +1314,9 @@ class _LessonPageState extends State<LessonPage> {
           ? _state.label
           : _state == LessonState.error
           ? 'Retry voice lesson'
-          : 'Start voice lesson',
+          : _videoMode == 'approved'
+          ? 'Start with voice'
+          : 'Start Learning',
     ),
   );
 
@@ -1245,28 +1353,21 @@ class _LessonPageState extends State<LessonPage> {
     children: [
       Semantics(
         liveRegion: true,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: brandSky,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              children: [
-                Icon(
-                  _speaking ? Icons.graphic_eq : Icons.circle,
-                  color: _state == LessonState.error ? Colors.red : brandBlue,
-                  size: _speaking ? 20 : 10,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  _state.label,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ],
+        child: Row(
+          children: [
+            Icon(
+              _speaking ? Icons.graphic_eq : Icons.circle,
+              color: _state == LessonState.error ? Colors.red : brandBlue,
+              size: _speaking ? 20 : 10,
             ),
-          ),
+            const SizedBox(width: 8),
+            Text(
+              _chat && _state == LessonState.listening
+                  ? 'Ready for a question'
+                  : _state.label,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ],
         ),
       ),
       if (_videoMessage case final message?)
@@ -1276,11 +1377,8 @@ class _LessonPageState extends State<LessonPage> {
         ),
       if (widget.thread['demo_mode'] != true && _videoMode == 'voice')
         const Text('Voice classroom · teacher video unavailable'),
-      if (widget.thread['demo_mode'] != true &&
-          _canShowVideo &&
-          !_chat &&
-          _liveTeacher == null)
-        OutlinedButton.icon(
+      if (!_connected && _canShowVideo && !_chat && _liveTeacher == null)
+        FilledButton.icon(
           onPressed:
               _busy ||
                   _openingVideo ||
@@ -1292,8 +1390,12 @@ class _LessonPageState extends State<LessonPage> {
           label: Text(
             _videoMode == 'sandbox'
                 ? 'Open 60-second technical preview'
-                : 'Enable teacher video',
+                : 'Start Learning with Video',
           ),
+        ),
+      if (!_connected && _videoMode == 'approved')
+        const Text(
+          'Starts a LiveAvatar video session. Provider credits may apply.',
         ),
       if (_enableVideoSound)
         OutlinedButton.icon(
@@ -1306,11 +1408,6 @@ class _LessonPageState extends State<LessonPage> {
           icon: const Icon(Icons.volume_up_outlined),
           label: const Text('Enable teacher sound'),
         ),
-      if (_boardFocus != null)
-        const Padding(
-          padding: EdgeInsets.only(top: 8),
-          child: Text('See the highlighted element on the whiteboard.'),
-        ),
       if (_error != null)
         Padding(
           padding: const EdgeInsets.only(top: 8),
@@ -1321,12 +1418,11 @@ class _LessonPageState extends State<LessonPage> {
         ),
       const SizedBox(height: 16),
       if (_learner?['decision'] case final Json decision)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Card(
-            margin: EdgeInsets.zero,
-            color: brandMist,
-            child: Padding(
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: const Text('Learning progress'),
+          children: [
+            Padding(
               padding: const EdgeInsets.all(11),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1357,27 +1453,36 @@ class _LessonPageState extends State<LessonPage> {
                 ],
               ),
             ),
-          ),
+          ],
         ),
       if (!_connected) ...[
-        DropdownButtonFormField<LearningLevel>(
-          initialValue: _level,
-          isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Learning level'),
-          items: LearningLevel.values
-              .map(
-                (level) =>
-                    DropdownMenuItem(value: level, child: Text(level.label)),
-              )
-              .toList(),
-          onChanged: _busy
-              ? null
-              : (level) {
-                  if (level != null) setState(() => _level = level);
-                },
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: const Text('Lesson preferences'),
+          children: [
+            DropdownButtonFormField<LearningLevel>(
+              initialValue: _level,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Learning level'),
+              items: LearningLevel.values
+                  .map(
+                    (level) => DropdownMenuItem(
+                      value: level,
+                      child: Text(level.label),
+                    ),
+                  )
+                  .toList(),
+              onChanged: _busy
+                  ? null
+                  : (level) {
+                      if (level != null) setState(() => _level = level);
+                    },
+            ),
+          ],
         ),
         const SizedBox(height: 10),
-        if (!inPageScroll && widget.thread['demo_mode'] != true)
+        if ((!inPageScroll || _videoMode == 'approved') &&
+            widget.thread['demo_mode'] != true)
           _startVoiceButton(),
         OutlinedButton.icon(
           onPressed: _busy || _openingVideo
@@ -1408,11 +1513,6 @@ class _LessonPageState extends State<LessonPage> {
                     : 'Teach the Pythagorean theorem',
               ),
             ),
-        ],
-        if (!_chat) ...[
-          const Text(
-            'Speaker uses System Default. Choose a different speaker in your system settings.',
-          ),
         ],
         const SizedBox(height: 10),
         if (_learner?['question'] != null && !_chat)

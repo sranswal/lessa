@@ -423,12 +423,14 @@ async def serve_gemini(ws: WebSocket, lock: asyncio.Lock, teaching: TeachingSess
                     if kind == 'start_greeting':
                         if run and not greeted and not run.tutor and not run.student:
                             greeted = True
-                            welcome = (
-                                'Welcome the learner back and mention the last topic only if supported '
-                                'by the saved messages. Offer to continue or switch direction.'
-                                if run.context.get('recent_messages') else
-                                'Introduce yourself by name and invite any question in your subject.'
-                            )
+                            if any(message['role'] == 'student'
+                                   for message in run.context.get('recent_messages', [])):
+                                welcome = 'Welcome them back to this conversation. Invite them to pick up or redirect.'
+                            elif run.context.get('recent_subject_classes'):
+                                welcome = ('Welcome them back to your classroom. Mention the last topic only '
+                                           'if supported by the saved class records. Offer to continue or switch.')
+                            else:
+                                welcome = 'Introduce yourself by name and invite any question in your subject.'
                             await session.send_realtime_input(text=(
                                 'System classroom start signal. Respond now with audible speech only. Give a brief '
                                 f'friendly greeting. {welcome} '

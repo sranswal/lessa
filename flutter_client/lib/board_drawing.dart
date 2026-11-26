@@ -189,9 +189,77 @@ class DrawingViewport {
       center + Offset(point.dx * scale, -point.dy * scale);
 }
 
+/// Strokes in normalized board coordinates, ordered as a pen would draw them.
+List<List<Offset>> drawingStrokes(BoardDrawing element) {
+  final strokes = switch (element.kind) {
+    'line' => [
+      [element.position, element.endpoint],
+    ],
+    'arrow' => _arrowStrokes(element.position, element.endpoint),
+    'rectangle' => [
+      [
+        element.position,
+        element.position + Offset(element.number('width'), 0),
+        element.position +
+            Offset(element.number('width'), element.number('height')),
+        element.position + Offset(0, element.number('height')),
+        element.position,
+      ],
+    ],
+    'circle' => [
+      List.generate(97, (i) {
+        final angle = i * math.pi / 48;
+        return element.position +
+            Offset(math.cos(angle), math.sin(angle)) * element.number('radius');
+      }),
+    ],
+    'polygon' => [
+      [...element.points, element.points.first],
+    ],
+    'linear_plot' => [
+      if (clipLinearPlot(element.number('slope'), element.number('intercept'))
+          case final segment?)
+        [segment.$1, segment.$2],
+    ],
+    'axes' => [
+      [const Offset(-8, 0), const Offset(8, 0)],
+      [const Offset(0, -5), const Offset(0, 5)],
+    ],
+    'label' || 'math' => [
+      [element.position],
+    ],
+    _ => <List<Offset>>[],
+  };
+  return List.unmodifiable(
+    strokes.map(
+      (stroke) => List<Offset>.unmodifiable(
+        stroke.map((p) => Offset((p.dx + 8) / 16, (5 - p.dy) / 10)),
+      ),
+    ),
+  );
+}
+
+List<List<Offset>> _arrowStrokes(Offset start, Offset end) {
+  final delta = end - start;
+  final unit = delta / delta.distance;
+  final head = math.min(0.45, delta.distance * 0.35);
+  final back = end - unit * head;
+  final wing = Offset(-unit.dy, unit.dx) * head * 0.5;
+  return [
+    [start, end],
+    [back + wing, end, back - wing],
+  ];
+}
+
 class BoardDrawingPainter extends CustomPainter {
-  const BoardDrawingPainter(this.elements);
+  const BoardDrawingPainter(
+    this.elements, {
+    this.progress = const {},
+    this.highlights = const {},
+  });
   final List<(BoardDrawing, bool)> elements;
+  final Map<BoardDrawing, double> progress;
+  final Map<BoardDrawing, double> highlights;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -199,18 +267,24 @@ class BoardDrawingPainter extends CustomPainter {
     if (viewport.scale == 0) return;
     // Keep the grid behind geometry even when it arrives later.
     for (final (element, highlighted) in elements) {
-      if (element.kind == 'axes') {
+      if (element.kind == 'axes' && (progress[element] ?? 1) == 1) {
         _axes(canvas, viewport, element.color, highlighted);
       }
     }
     for (final (element, highlighted) in elements) {
-      if (element.kind == 'axes') continue;
+      final emphasis = highlighted ? highlights[element] ?? 1.0 : 0.0;
       final stroke = Paint()
-        ..color = highlighted ? const Color(0xffffc28e) : element.color
-        ..strokeWidth = highlighted ? 4 : 2.4
+        ..color = Color.lerp(element.color, const Color(0xffffc28e), emphasis)!
+        ..strokeWidth = 2.4 + 1.6 * emphasis
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
         ..style = PaintingStyle.stroke;
+      final fraction = progress[element] ?? 1;
+      if (fraction < 1 && element.text == null) {
+        _trace(canvas, viewport, drawingStrokes(element), fraction, stroke);
+        continue;
+      }
+      if (element.kind == 'axes') continue;
       final fill = Paint()..color = stroke.color.withValues(alpha: 0.15);
       switch (element.kind) {
         case 'line':
@@ -248,10 +322,10 @@ class BoardDrawingPainter extends CustomPainter {
             canvas,
             element.text!,
             viewport.project(element.position),
-            stroke.color,
+            stroke.color.withValues(alpha: fraction),
             size: size,
             fontSize: element.kind == 'math' ? 17 : 13,
-            emphasized: highlighted,
+            emphasized: highlighted && emphasis > 0.5 && fraction == 1,
           );
         case 'linear_plot':
           final segment = clipLinearPlot(
@@ -266,6 +340,35 @@ class BoardDrawingPainter extends CustomPainter {
             );
           }
       }
+    }
+  }
+
+  void _trace(
+    Canvas canvas,
+    DrawingViewport viewport,
+    List<List<Offset>> strokes,
+    double fraction,
+    Paint ink,
+  ) {
+    final path = Path();
+    for (final stroke in strokes) {
+      path.addPolygon(
+        stroke
+            .map((p) => viewport.project(Offset(p.dx * 16 - 8, 5 - p.dy * 10)))
+            .toList(),
+        false,
+      );
+    }
+    final segments = path.computeMetrics().toList();
+    var remaining =
+        segments.fold(0.0, (sum, part) => sum + part.length) * fraction;
+    for (final segment in segments) {
+      if (remaining <= 0) break;
+      canvas.drawPath(
+        segment.extractPath(0, math.min(remaining, segment.length)),
+        ink,
+      );
+      remaining -= segment.length;
     }
   }
 
@@ -406,5 +509,7 @@ class BoardDrawingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant BoardDrawingPainter oldDelegate) =>
-      !listEquals(oldDelegate.elements, elements);
+      !listEquals(oldDelegate.elements, elements) ||
+      !mapEquals(oldDelegate.progress, progress) ||
+      !mapEquals(oldDelegate.highlights, highlights);
 }

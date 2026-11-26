@@ -13,18 +13,29 @@ void markTeacherTiming(String event) {
   if (_teacherDiagnostics) _markPerformance('lessa:teacher:$event');
 }
 
-enum TeacherSpeech { silent, listening, speaking, interrupted }
+enum TeacherSpeech {
+  silent,
+  listening,
+  thinking,
+  speaking,
+  pausing,
+  interrupted,
+  waiting,
+}
 
-enum TeacherAttention { student, tablet, whiteboard, thinking }
+enum TeacherAttention { student, tablet, whiteboard, boardElement }
 
 enum TeacherAction {
   explaining,
   demonstrating,
   writing,
+  drawing,
   highlighting,
   asking,
-  feedback,
-  thinking,
+  simplifying,
+  correcting,
+  encouraging,
+  recapping,
 }
 
 enum TeacherExpression {

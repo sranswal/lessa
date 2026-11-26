@@ -149,6 +149,7 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
     bool voiceCheck = false,
     String? draft,
     bool start = false,
+    bool startVideo = false,
   }) async {
     final thread = await api.thread(id);
     if (!mounted) return;
@@ -158,6 +159,7 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
           ...thread,
           'draft': ?draft,
           'start': start,
+          'start_video': startVideo,
         }, voiceCheck),
       ),
     );
@@ -568,6 +570,7 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
         .where((thread) => thread['preview'] != null)
         .firstOrNull;
     final topics = rows(subject['topics']);
+    final approvedVideo = teacher['video_mode'] == 'approved';
     return _stack([
       Align(
         alignment: Alignment.centerLeft,
@@ -596,10 +599,17 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
             FilledButton.icon(
               onPressed: _busy
                   ? null
-                  : () =>
-                        _run(() => _open(latest['id'] as String, start: true)),
+                  : () => _run(
+                      () => _open(
+                        latest['id'] as String,
+                        start: true,
+                        startVideo: approvedVideo,
+                      ),
+                    ),
               icon: const Icon(Icons.play_arrow),
-              label: const Text('Continue Learning'),
+              label: Text(
+                approvedVideo ? 'Continue with Video' : 'Continue Learning',
+              ),
             ),
           FilledButton.tonalIcon(
             onPressed: _busy
@@ -607,12 +617,36 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
                 : () => _run(() async {
                     final thread = await api.startSubject(id);
                     if (mounted) {
-                      await _open(thread['id'] as String, start: true);
+                      await _open(
+                        thread['id'] as String,
+                        start: true,
+                        startVideo: approvedVideo,
+                      );
                     }
                   }),
-            icon: const Icon(Icons.mic_none),
-            label: Text(latest == null ? 'Start Learning' : 'New conversation'),
+            icon: Icon(
+              approvedVideo ? Icons.videocam_outlined : Icons.mic_none,
+            ),
+            label: Text(
+              approvedVideo
+                  ? (latest == null
+                        ? 'Start Learning with Video'
+                        : 'New video conversation')
+                  : (latest == null ? 'Start Learning' : 'New conversation'),
+            ),
           ),
+          if (approvedVideo)
+            TextButton(
+              onPressed: _busy
+                  ? null
+                  : () => _run(() async {
+                      final thread = latest ?? await api.startSubject(id);
+                      if (mounted) {
+                        await _open(thread['id'] as String, start: true);
+                      }
+                    }),
+              child: const Text('Start with Voice'),
+            ),
           if (rows(subject['chapters']).isNotEmpty)
             OutlinedButton.icon(
               onPressed: () => setState(() => _showCurriculum = true),
@@ -621,6 +655,10 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
             ),
         ],
       ),
+      if (approvedVideo)
+        const Text(
+          'Starting with video opens a LiveAvatar session. Provider credits may apply.',
+        ),
       _title('Saved classes & whiteboards'),
       if (latest != null)
         Text(

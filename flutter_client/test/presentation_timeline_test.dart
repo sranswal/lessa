@@ -30,6 +30,22 @@ void main() {
     final caption = timeline.signal(PresentationSignal.firstCaption);
     timeline.enqueueBoard(triangle(1));
     final drawn = timeline.applyNextBoard(items, revision)!;
+    final motion = drawn.motion!;
+    expect(motion.elementId, 'right-triangle');
+    expect(motion.strokes.first.length, 4);
+    expect(
+      motion.strokes
+          .expand((stroke) => stroke)
+          .every(
+            (point) =>
+                point.dx >= 0 &&
+                point.dx <= 1 &&
+                point.dy >= 0 &&
+                point.dy <= 1,
+          ),
+      isTrue,
+    );
+    expect(motion.progressAt(motion.startedAt + motion.duration ~/ 2), 0.5);
     timeline.enqueueBoard(highlight(2));
     final highlighted = timeline.applyNextBoard(items, revision)!;
     final speech = timeline.signal(PresentationSignal.speechStarted);
@@ -58,6 +74,7 @@ void main() {
       timeline.enqueueBoard(highlight(2));
       final interrupt = timeline.signal(PresentationSignal.interrupted);
       expect(interrupt.epoch, isNot(first.epoch));
+      expect(first.motion!.cancelled, isTrue);
       expect(timeline.applyNextBoard(items, revision), isNull);
       expect(items.single.highlightedSide, 'c');
       timeline.enqueueBoard(highlight(2));

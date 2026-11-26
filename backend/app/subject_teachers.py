@@ -16,7 +16,7 @@ class SubjectTeacher:
     voice: str
     personality: str
     teaching_style: str
-    languages: tuple[str, ...] = ('English', 'Hindi')
+    languages: tuple[str, ...] = ('English', 'Hindi', 'Hinglish')
     avatar_provider: str = 'liveavatar'
     fallback: str = 'voice'
     presentation: str = 'whiteboard-led'

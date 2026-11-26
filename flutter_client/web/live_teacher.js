@@ -12,7 +12,7 @@ class LessaLiveAvatar {
     this.wantsListening = false;
     this.startedAt = performance.now();
     this.trace = new URLSearchParams(globalThis.location?.search).get('teacherDiagnostics') === '1';
-    this.deadline = setTimeout(() => this.fail(), 15000);
+    this.deadline = setTimeout(() => this.fail('startup_timeout'), 15000);
     this.mark('start');
   }
 
@@ -59,16 +59,16 @@ class LessaLiveAvatar {
       });
       room.on(RoomEvent.TrackUnsubscribed, (track, _, participant) => {
         if (participant.identity === 'heygen' &&
-            this.tracks.getTracks().includes(track.mediaStreamTrack)) this.fail();
+            this.tracks.getTracks().includes(track.mediaStreamTrack)) this.fail('media_failure');
       });
-      room.on(RoomEvent.Reconnecting, () => this.fail());
-      room.on(RoomEvent.Disconnected, () => this.fail());
+      room.on(RoomEvent.Disconnected, () => this.fail('media_failure'));
       const socket = this.socket = new WebSocket(this.media.ws_url);
       socket.onmessage = ({data}) => this.receive(data);
-      socket.onerror = socket.onclose = () => this.fail();
+      socket.onerror = () => this.fail('bridge_failure');
+      socket.onclose = () => this.fail('provider_disconnected');
       await room.connect(this.media.livekit_url, this.media.livekit_client_token);
     } catch (_) {
-      this.fail();
+      this.fail('media_failure');
     }
   }
 
@@ -95,7 +95,7 @@ class LessaLiveAvatar {
         this.connected = true;
         this.checkReady();
       } else if (message.state === 'disconnected') {
-        this.fail();
+        this.fail('provider_disconnected');
       }
     }
     if (message.type === 'error') this.fail();
@@ -139,7 +139,7 @@ class LessaLiveAvatar {
   send(type, fields = {}) {
     if (this.closed) return false;
     if (this.socket?.readyState !== WebSocket.OPEN || this.socket.bufferedAmount > 240000) {
-      this.fail();
+      this.fail('bridge_failure');
       return false;
     }
     this.socket.send(JSON.stringify({type, ...fields}));
@@ -181,7 +181,7 @@ class LessaLiveAvatar {
     if (end && this.utterance) {
       this.sentEnd = true;
       this.send('agent.speak_end', {event_id: this.utterance});
-      this.finishDeadline = setTimeout(() => this.fail(), 45000);
+      this.finishDeadline = setTimeout(() => this.fail('bridge_failure'), 45000);
     }
   }
 
@@ -214,14 +214,15 @@ class LessaLiveAvatar {
     if (this.clearId) return;
     this.clearId = crypto.randomUUID();
     if (this.send('agent.interrupt', {event_id: this.clearId})) {
-      this.clearDeadline = setTimeout(() => this.fail(), 3000);
+      this.clearDeadline = setTimeout(() => this.fail('bridge_failure'), 3000);
     }
   }
 
   present(behaviorJson) {
     const behavior = JSON.parse(behaviorJson);
-    this.setListening(behavior.speech === 'listening' &&
-      behavior.attention === 'student' && behavior.action !== 'thinking');
+    // Lite exposes listening and audio-driven speech. Attention, expression
+    // and pen choreography have no physical controls on this provider.
+    this.setListening(behavior.speech === 'listening' || behavior.speech === 'waiting');
   }
 
   setMuted(muted) {
@@ -245,10 +246,10 @@ class LessaLiveAvatar {
     }
   }
 
-  fail() {
+  fail(reason = 'error') {
     if (this.closed) return;
     this.dispose();
-    this.report('error');
+    this.report(reason);
   }
 
   dispose() {

@@ -163,7 +163,15 @@ void applyBoardEvent(
 class Whiteboard extends StatelessWidget {
   final List<BoardItem> items;
   final bool inPageScroll;
-  const Whiteboard({super.key, required this.items, this.inPageScroll = false});
+  final Map<String, double> inkProgress;
+  final Map<String, double> highlightProgress;
+  const Whiteboard({
+    super.key,
+    required this.items,
+    this.inPageScroll = false,
+    this.inkProgress = const {},
+    this.highlightProgress = const {},
+  });
 
   @override
   Widget build(BuildContext context) => ClipRRect(
@@ -213,10 +221,7 @@ class Whiteboard extends StatelessWidget {
       return inPageScroll ? const SizedBox(height: 180, child: empty) : empty;
     }
     final children = <Widget>[];
-    final drawings = items
-        .where((item) => item.drawing != null)
-        .map((item) => (item.drawing!, item.emphasized))
-        .toList();
+    final drawings = items.where((item) => item.drawing != null).toList();
     var diagramAdded = false;
     for (final item in items) {
       if (item.drawing != null) {
@@ -230,9 +235,18 @@ class Whiteboard extends StatelessWidget {
             key: item.id == null ? null : ValueKey(item.id),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
-              color: item.emphasized ? const Color(0xff4e3c30) : null,
+              color: item.emphasized
+                  ? const Color(
+                      0xff4e3c30,
+                    ).withValues(alpha: highlightProgress[item.id] ?? 1)
+                  : null,
             ),
-            child: _BoardReveal(child: _buildItem(item)),
+            child: item.action == 'triangle'
+                ? _buildItem(item)
+                : ClipRect(
+                    clipper: _InkClip(inkProgress[item.id] ?? 1),
+                    child: _buildItem(item),
+                  ),
           ),
         );
       }
@@ -246,7 +260,7 @@ class Whiteboard extends StatelessWidget {
     );
   }
 
-  Widget _diagram(List<(BoardDrawing, bool)> drawings) => LayoutBuilder(
+  Widget _diagram(List<BoardItem> drawings) => LayoutBuilder(
     builder: (context, constraints) => Container(
       key: const ValueKey('cartesian-diagram'),
       margin: const EdgeInsets.only(bottom: 13),
@@ -255,10 +269,22 @@ class Whiteboard extends StatelessWidget {
         label: drawings
             .map(
               (item) =>
-                  '${item.$1.description}${item.$2 ? ' highlighted' : ''}',
+                  '${item.drawing!.description}${item.emphasized ? ' highlighted' : ''}',
             )
             .join('. '),
-        child: CustomPaint(painter: BoardDrawingPainter(drawings)),
+        child: CustomPaint(
+          painter: BoardDrawingPainter(
+            drawings.map((item) => (item.drawing!, item.emphasized)).toList(),
+            progress: {
+              for (final item in drawings)
+                item.drawing!: inkProgress[item.id] ?? 1,
+            },
+            highlights: {
+              for (final item in drawings)
+                item.drawing!: highlightProgress[item.id] ?? 1,
+            },
+          ),
+        ),
       ),
     ),
   );
@@ -312,6 +338,8 @@ class Whiteboard extends StatelessWidget {
                 b: item.b,
                 c: item.c,
                 highlightedSide: item.highlightedSide,
+                fraction: inkProgress[item.id] ?? 1,
+                highlight: highlightProgress[item.id] ?? 1,
               ),
             ),
           ),
@@ -352,24 +380,6 @@ class _BoardGrid extends CustomPainter {
   bool shouldRepaint(covariant _BoardGrid oldDelegate) => false;
 }
 
-class _BoardReveal extends StatelessWidget {
-  const _BoardReveal({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(begin: 0, end: 1),
-    duration: MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 220),
-    curve: Curves.easeOut,
-    child: child,
-    builder: (_, progress, child) =>
-        ClipRect(clipper: _InkClip(progress), child: child),
-  );
-}
-
 class _InkClip extends CustomClipper<Rect> {
   const _InkClip(this.progress);
   final double progress;
@@ -384,16 +394,41 @@ class _InkClip extends CustomClipper<Rect> {
 }
 
 class TrianglePainter extends BoardDrawingPainter {
-  TrianglePainter({
+  factory TrianglePainter({
     required String a,
     required String b,
     required String c,
+    String? highlightedSide,
+    double fraction = 1,
+    double highlight = 1,
+  }) {
+    final geometry = elementsFor(a, b, c, highlightedSide);
+    return TrianglePainter._(
+      geometry,
+      highlightedSide,
+      {
+        for (var i = 0; i < geometry.length; i++)
+          geometry[i].$1: i == 0
+              ? (fraction / 0.64).clamp(0.0, 1.0)
+              : ((fraction - 0.64) / 0.36).clamp(0.0, 1.0),
+      },
+      {
+        for (final (drawing, focused) in geometry)
+          if (focused) drawing: highlight,
+      },
+    );
+  }
+
+  TrianglePainter._(
+    super.elements,
     this.highlightedSide,
-  }) : super(_elements(a, b, c, highlightedSide));
+    Map<BoardDrawing, double> ink,
+    Map<BoardDrawing, double> focus,
+  ) : super(progress: ink, highlights: focus);
 
   final String? highlightedSide;
 
-  static List<(BoardDrawing, bool)> _elements(
+  static List<(BoardDrawing, bool)> elementsFor(
     String a,
     String b,
     String c,
