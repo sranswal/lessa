@@ -7,6 +7,7 @@ import secrets
 import time
 from uuid import uuid4
 
+import jwt
 from fastapi import HTTPException
 from app.identity_provider import ProviderError, Supabase
 
@@ -25,6 +26,10 @@ class FixtureProvider(Supabase):
         self.refreshes = 0
         self.lifetime = 3600
         self.fail_delete = False
+
+    def verified_claims(self, access):
+        return jwt.decode(access, self.secret, algorithms=['HS256'], issuer=self.issuer,
+                          audience='authenticated', options={'require': ['iss', 'aud', 'sub', 'exp']})
 
     def issue(self, user, **claims):
         data = {'iss': self.issuer, 'sub': user['id'], 'aud': 'authenticated',

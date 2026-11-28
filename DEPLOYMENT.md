@@ -1,75 +1,42 @@
+# Lessa infrastructure and deployment
 
-# Lessa hosting assessment
+The current architecture uses a static Next.js site and Flutter Web, FastAPI for the shared authentication/session and WebSocket boundary, Supabase Auth, and Supabase PostgreSQL in a private application schema. Supabase Storage is an approved future option. No buckets or file-storage integrations are provisioned in this sprint. SQLite is for isolated local development and tests. Existing Gemini Live and LiveAvatar integrations stay available in authorized development. The local launchers and managed account pilot use deterministic teaching.
 
-## No-Git release with Vercel and Render
-
-Publish the Flutter frontend to Vercel from a local prebuilt bundle. Run FastAPI as one Render Web Service using an uploaded container image and Neon. Vercel supports Python WebSockets, but sockets are pinned to a function instance and close at its duration limit. Lessa currently coordinates running lessons inside one API process. The split keeps its current behavior for the demo. [Vercel Python WebSockets](https://vercel.com/i/wsgi-vs-asgi) · [Render WebSockets](https://render.com/docs/websocket)
-
-From the repository root, build and push the API image to your registry, then select **Existing Image** when creating a Render Web Service. Use the image digest for the release:
-
-```powershell
-$image = 'docker.io/YOUR_ACCOUNT/lessa-api:sprint10'
-docker buildx build --platform linux/amd64 --tag $image --push ./backend
+```mermaid
+flowchart LR
+    Browser["Next.js public site and Flutter Web"] -->|"Same-origin session and WSS"| API["FastAPI"]
+    API -->|"Verified identity and JWKS"| Auth["Supabase Auth"]
+    API -->|"Private lessa schema"| DB["Supabase PostgreSQL"]
+    API -. "Isolated tests" .-> SQLite["SQLite"]
+    API -. "Future files" .-> Storage["Supabase Storage"]
 ```
 
-Set the health check to `/health` and configure the backend variables below. The image already starts Uvicorn on the Render-provided port. [Render image-backed services](https://render.com/docs/deploying-an-image)
+## Local start
 
-Once the Render API hostname is known, run these commands from `flutter_client`. Sign into Vercel when prompted. Use the final Vercel frontend origin in `LESSA_ALLOWED_ORIGINS` before verifying login and voice:
+Build Next.js and Flutter using the [Front Door guide](docs/FRONT_DOOR.md). From backend, use the configured Python environment:
 
-```powershell
-./prepare-vercel.ps1 -WebSocketUrl 'wss://YOUR-API-HOST/ws/lesson'
-npx vercel link --cwd ./build/vercel
-npx vercel deploy --prebuilt --prod --cwd ./build/vercel
-```
+~~~powershell
+.\.venv\Scripts\python.exe -m front_door --identity-postgres
+~~~
 
-The staged bundle contains only the web build and Vercel output configuration. The WebSocket URL is public, and the client derives its HTTPS API origin from it. [Vercel prebuilt deploys](https://vercel.com/docs/cli/deploy#prebuilt)
+Open [Lessa](http://127.0.0.1:18765/), [login](http://127.0.0.1:18765/login/), or [Flutter](http://127.0.0.1:18765/app/). This mode uses Supabase Auth and the dedicated PostgreSQL database, binds to loopback, and forcibly disables Gemini, LiveAvatar and demo accounts. With no flag the launcher uses fresh SQLite and the seeded demo. With `--identity-fixture` it uses fresh SQLite and a signed local identity double. With `--identity` it uses real Supabase Auth and fresh SQLite. Keep experiment data synthetic.
 
-### Vercel-only preview
+## Configuration and connection strategy
 
-To evaluate an all-Vercel setup, create a separate FastAPI project from `backend` using `npx vercel link --cwd ./backend`. Set the backend variables below for that project, enable Fluid compute, then use `npx vercel deploy --cwd ./backend` for a preview. Build the Flutter frontend with the preview's `wss://` endpoint and allow the resulting frontend origin on the backend. The backend upload context excludes local secrets, SQLite files, tests, and the virtual environment. [FastAPI on Vercel](https://vercel.com/docs/frameworks/backend/fastapi)
+Process variables override the selected dotenv file. The loader chooses `backend/.env` when present and otherwise the repository-root `.env`. Keep both ignored. `DATABASE_URL` is the only PostgreSQL DSN. `LESSA_DB_PATH` explicitly selects SQLite. Failure to reach PostgreSQL fails startup rather than selecting another database. Managed mode requires a DSN or explicit loopback SQLite.
 
-Before promoting an all-Vercel preview, verify that Chrome negotiates the authenticated lesson WebSocket, a full voice session stays connected, and a dropped connection can be resumed. Lessa's one-active-run check is process-local, so concurrent access to the same lesson across function instances needs shared coordination before general release.
+The configured Supabase Direct connection currently resolves over IPv6 and uses port 5432. The same DSN is used for connections, Pool checkouts and migration. psycopg disables automatic prepared statements and resets the transaction-local search path each checkout. For IPv4-only environments select **Connect → Connection string → Session pooler** in the Supabase dashboard. Copy the exact URI, including the project-qualified database username and port **5432**, into the backend's `DATABASE_URL` secret. Do not use the transaction pooler URI or port 6543 for this persistent deployment without a separate compatibility check. The sprint did not switch or test the session pooler. [Supabase connection modes](https://supabase.com/docs/guides/database/connecting-to-postgres)
 
-Set these backend variables:
+The DSN can configure `sslmode=verify-full` and `sslrootcert`. Download the project root certificate from Supabase’s database SSL configuration and test verification before staging. The current connection negotiated TLS in `require` mode. The system-root verify-full probe did not succeed. Do not disable TLS for a remote DSN. Only explicit loopback development can use `sslmode=disable`. [Supabase SSL configuration](https://supabase.com/docs/guides/platform/ssl-enforcement)
 
-| Setting | Value |
-| --- | --- |
-| `NEON_CONNECTION_STRING` | Neon PostgreSQL connection string. Keep it in the backend secret store. |
-| `LESSA_POSTGRES_SCHEMA` | Use `lessa_hackathon` to isolate hosted data from the default local QA schema. |
-| `LESSA_DB_PATH` | Leave unset for Neon. For SQLite fallback, point this to the mounted disk. |
-| `LESSA_ALLOWED_ORIGINS` | Exact HTTPS frontend origin, without a trailing slash. Separate additional approved origins with commas. |
-| `LESSA_ALLOW_LEGACY_WS` | `false` |
-| `LESSA_DEMO_PASSWORD` | Strong randomly generated backend secret to provision `ananya.sharma@lessa.demo` in a fresh hosted database. Neon startup preserves the existing password. |
-| `LESSA_TEACHER_PASSWORD` | Separate strong secret to provision `teacher@lessa.demo` on a new database. Startup preserves an existing teacher's password. |
-| `GEMINI_TEXT_MODEL` | Server-side text model override for Chat Mode. The default is `gemini-3.5-flash-lite`. |
-| `DEMO_MODE` | `false` for student voice lessons. |
-| `GEMINI_API_KEY` | Required for student voice lessons. Configure it as a backend secret only. |
-| `GEMINI_MODEL` | Verify the Live model against the rehearsal project's supported models before enabling Live. |
+## Private schema and migrations
 
-The configured origin list gates REST CORS and WebSocket handshakes. An authorized lesson still requires a valid session token and ownership of the requested thread. The app sends the token in an offered WebSocket subprotocol and the API negotiates only `lessa.v1`. Exclude `Authorization` and `Sec-WebSocket-Protocol` from request, tracing, and proxy logs. Tokens are stored as hashes server-side and remain in browser local storage across refresh. Serve first-party scripts and test a content security policy against the production Flutter renderer. Use a top-level HTTPS page and allow microphone access for the site's own origin, then test browser permission, device selection and playback before a Live recording. [MDN microphone security requirements](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)
+Set `LESSA_POSTGRES_SCHEMA=lessa` and keep that schema out of the dashboard’s Data API exposed-schema list. Bootstrap only after inspecting the dedicated database and approving application DDL. The workspace initialization adds current schema objects, applies the identity migration, revokes frontend schema/table/sequence/function access, enables policy-free RLS on its tables, and records the privacy migration version. It operates on the application schema. Supabase-owned auth, storage and public schemas are outside its scope. The RLS posture blocks non-owner access unless explicitly granted; FastAPI checks each learner’s ownership.
 
-## Persistence and cost
+Use `LESSA_POSTGRES_MIGRATE=true` only for approved bootstrap with an owner credential. Use `LESSA_POSTGRES_MIGRATE=false` for ordinary startup after bootstrap. Startup then checks the schema versions without DDL. The dedicated acceptance connection uses the project’s existing owner credential. Before production, provision a separate backend-only login with no create-role, create-database, owner, or bypass-RLS privilege. Grant only schema usage, the necessary application DML and sequence privileges, catalog and marker reads, and RLS policies scoped explicitly to that backend role. Do not grant those policies to browser roles. Validate owner migrations and the restricted runtime independently. Keep privilege setup and backup restore inside the agreed operational process.
 
-### Neon PostgreSQL
+The legacy [SQLite snapshot importer](backend/app/migrate_sqlite.py) targets an explicitly selected empty PostgreSQL destination and cannot import managed identity databases. No old Neon data was copied. Preserve the previous database and backups until data provenance and any preservation need are decided. The earlier dual-provider architecture stays in Git and the discovery records. Consolidation reduces the number of separate infrastructure products and retains FastAPI as the authorization boundary.
 
-Set `NEON_CONNECTION_STRING` as a backend secret and leave `LESSA_DB_PATH` unset to use Neon. Lessa uses the `lessa` schema and requires permission to create it. Install the backend requirements before starting the API. Check that `/health` reports `storage: postgresql`. A persistent service disk is unnecessary when all workspace data is in Neon.
+## Staging gates
 
-To move an existing SQLite workspace, stop the SQLite API so writes are frozen. Run the one-time import from `backend`, using the existing SQLite file and a new local backup path:
-
-```powershell
-python -m app.migrate_sqlite PATH_TO_EXISTING_SQLITE --backup PATH_TO_NEW_BACKUP
-```
-
-The import copies and verifies the application rows in one PostgreSQL transaction, including accounts and session hashes, learner activity and evidence, lesson transcripts and board revisions. It requires an empty destination workspace. Keep the SQLite backup outside the public web directory. For rollback, stop the API and set `LESSA_DB_PATH` to the recovery file. Any writes after the Neon cutover stay in Neon.
-
-### SQLite fallback
-
-SQLite WAL mode fits the invited demo and a single API instance. Keep the database and its WAL/SHM files under the disk mount. Use SQLite's online backup mechanism and test a restore. Render disks attach to one instance and deployments may interrupt active sockets. FastAPI's active-run ownership is also process-local, so keep one worker. Free web services spin down and have ephemeral storage. [Render pricing](https://render.com/pricing) · [Render disks](https://render.com/docs/disks) · [Render free services](https://render.com/docs/free)
-
-Consider PostgreSQL when concurrent users, managed backups, or multiple backend instances warrant it. Render lists databases from $6/month before storage. This codebase uses SQLite-specific schema, queries and WAL behavior. A PostgreSQL migration needs a data and query migration plus shared coordination for active lesson runs. [Render Postgres](https://render.com/docs/postgresql)
-
-## Public access and Gemini usage
-
-Everyone using the student demo login sees the same workspace. The separate teacher login can see Ananya's progress alongside six labeled sample students. Keep access invited, use fresh deployment credentials and provision a separate demo database. Put login throttling at the ingress before scrypt, keyed by IP and account. Enforce WebSocket open-rate and concurrent-connection limits. Origin enforcement helps browsers, while server-side token checks and limits still apply to direct clients.
-
-Keep Live access invited while evaluating costs. Before enabling Live on a public endpoint, cap concurrent provider sessions, session duration, audio volume and request rates per account. Provide an operator shutoff, monitor failures and usage, and configure Gemini project quotas and billing alerts. Pricing and limits vary by model and usage. [Gemini API rate limits](https://ai.google.dev/gemini-api/docs/rate-limits) · [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing)
+Use a single HTTPS origin for static pages, Flutter under /app/, FastAPI under /api/ and WebSockets under /ws/. Restrict trusted proxy handling and origins, redact auth headers, cookies and callback query strings, and keep one worker until active lesson and deletion coordination is durable. Verify sustained WSS, rollback, backup/deletion replay, application quotas, and a project certificate. Apply the [identity setup](docs/AUTHENTICATION.md) and [user privacy gates](docs/product-2.0/SECURITY_AND_PRIVACY_PLAN.md) before enabling account or audience access. No production deployment or infrastructure provisioning is authorized by this guide.

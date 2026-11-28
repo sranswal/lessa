@@ -62,10 +62,12 @@ class FrontDoor:
 
 
 def main():
-    if sys.argv[1:] not in ([], ['--identity'], ['--identity-fixture']):
-        sys.exit('Use no argument for demo, --identity for isolated Supabase, or --identity-fixture for tests.')
+    if sys.argv[1:] not in ([], ['--identity'], ['--identity-postgres'], ['--identity-fixture']):
+        sys.exit('Use no argument for demo, --identity for Supabase Auth with temporary SQLite, '
+                 '--identity-postgres for the dedicated database, or --identity-fixture for tests.')
     fixture = '--identity-fixture' in sys.argv
-    managed = fixture or '--identity' in sys.argv
+    hosted_db = '--identity-postgres' in sys.argv
+    managed = fixture or hosted_db or '--identity' in sys.argv
     site_index = ROOT / "web/out/index.html"
     flutter_index = ROOT / "flutter_client/build/web/index.html"
     if not site_index.is_file() or not flutter_index.is_file():
@@ -73,12 +75,18 @@ def main():
     if '<base href="/app/">' not in flutter_index.read_text(encoding="utf-8"):
         sys.exit("Flutter must be built with --base-href /app/. See docs/FRONT_DOOR.md.")
 
-    # Ignore project dotenv files and replace all settings that can open providers
-    # or select an existing database. The known password is synthetic and local.
+    if managed and not fixture:
+        config_path = ROOT / 'backend/.env'
+        dotenv.load_dotenv(config_path if config_path.is_file() else ROOT / '.env')
+    if hosted_db:
+        if not os.getenv('DATABASE_URL'):
+            sys.exit('Set DATABASE_URL for the approved Supabase PostgreSQL database.')
+        os.environ.pop('LESSA_DB_PATH', None)
+        os.environ.setdefault('LESSA_POSTGRES_MIGRATE', 'false')
+    # Teaching providers are disabled for all loopback previews.
     dotenv.load_dotenv = lambda *_args, **_kwargs: False
     with TemporaryDirectory(prefix="lessa-front-door-") as workspace:
         os.environ.update({
-            "LESSA_DB_PATH": str(Path(workspace) / "demo.sqlite3"),
             "LESSA_ALLOWED_ORIGINS": ORIGIN,
             "LESSA_ALLOW_LEGACY_WS": "false",
             "DEMO_MODE": "true",
@@ -91,10 +99,13 @@ def main():
             "LESSA_AUTH_ORIGIN": ORIGIN,
             "LESSA_IDENTITY_FIXTURE": str(fixture).lower(),
         })
+        if not hosted_db:
+            os.environ['LESSA_DB_PATH'] = str(Path(workspace) / 'demo.sqlite3')
         if fixture:
             os.environ.update({
-                'LESSA_SUPABASE_URL': 'http://127.0.0.1:54321',
-                'LESSA_SUPABASE_PUBLISHABLE_KEY': 'local-fixture',
+                'SUPABASE_URL': 'http://127.0.0.1:54321',
+                'SUPABASE_PUBLISHABLE_KEY': 'local-fixture',
+                'SUPABASE_JWKS_URL': '',
                 'LESSA_SESSION_ENCRYPTION_KEY': Fernet.generate_key().decode(),
                 'LESSA_GOOGLE_AUTH': 'false',
             })

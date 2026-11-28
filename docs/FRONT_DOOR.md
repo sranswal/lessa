@@ -37,6 +37,8 @@ The public classroom preview is interactive and silent. It does not require sign
 
 ## Identity spike handoff
 
+This section records the Front Door spike's original blocker. For the current consolidated configuration, real-provider acceptance, and loopback launch flags, see the [Supabase setup](AUTHENTICATION.md) and [Sprint 02.1 evidence](SUPABASE_CONSOLIDATION.md).
+
 Supabase CLI, a local container runtime, disposable project configuration and an approved hosted identity project were unavailable. Account creation, verification, Google sign-in, recovery, token validation, expiry and revocation, identity mapping, and independent two-learner REST and WebSocket isolation therefore remain blocked. Existing synthetic account checks use the legacy demo path. No provider account, OAuth client or email service was created.
 
 1. With approval, install the reviewed Supabase CLI and Docker, run `supabase init` and `supabase start` in a disposable directory, then use the API and mail catcher printed by `supabase status`. Do not copy credential output into Git or evidence. Use a fresh scratch database for Lessa.

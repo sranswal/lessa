@@ -1,12 +1,18 @@
 """Supabase Auth adapter. GoTrue verifies the signature and handles key rotation."""
 import base64
 import hashlib
-import json
+import logging
 import os
-import time
+from functools import lru_cache
 from urllib.parse import urlencode, urlsplit
 
 import httpx
+import jwt
+
+
+@lru_cache(maxsize=8)
+def signing_keys(url):
+    return jwt.PyJWKClient(url, lifespan=300, timeout=8)
 
 
 class ProviderError(Exception):
@@ -16,24 +22,27 @@ class ProviderError(Exception):
 
 class Supabase:
     def __init__(self):
-        project = os.environ['LESSA_SUPABASE_URL'].rstrip('/')
+        project = os.environ['SUPABASE_URL'].rstrip('/')
         parts = urlsplit(project)
         if (not parts.hostname or parts.username or parts.password or parts.path or parts.query
                 or parts.fragment or (parts.scheme != 'https' and not
                     (parts.scheme == 'http' and parts.hostname in ('127.0.0.1', 'localhost', '::1')))):
             raise RuntimeError('Use an HTTPS Supabase project URL or a local Supabase origin.')
         self.issuer = project + '/auth/v1'
-        self.key = os.environ['LESSA_SUPABASE_PUBLISHABLE_KEY']
+        self.key = os.environ['SUPABASE_PUBLISHABLE_KEY']
+        canonical = self.issuer + '/.well-known/jwks.json'
+        self.jwks_url = os.getenv('SUPABASE_JWKS_URL') or canonical
+        if self.jwks_url != canonical:
+            raise RuntimeError('SUPABASE_JWKS_URL must be the configured project signing-key endpoint.')
 
     def call(self, method, path, body=None, *, token=None, admin=False):
-        key = os.getenv('LESSA_SUPABASE_ADMIN_KEY') if admin else self.key
+        key = os.getenv('SUPABASE_SECRET_KEY') if admin else self.key
         if not key:
             raise ProviderError(503)
         headers = {'apikey': key}
-        if token or admin:
+        if token or (admin and not key.startswith('sb_secret_')):
             headers['Authorization'] = 'Bearer ' + (token or key)
         # httpx INFO can expose callback query strings in diagnostic logs.
-        import logging
         logging.getLogger('httpx').setLevel(logging.WARNING)
         try:
             response = httpx.request(method, self.issuer + path, headers=headers, json=body, timeout=8)
@@ -71,23 +80,26 @@ class Supabase:
     def exchange(self, code, verifier):
         return self.call('POST', '/token?grant_type=pkce', {'auth_code': code, 'code_verifier': verifier})
 
+    def verified_claims(self, access):
+        keys = signing_keys(self.jwks_url)
+        key = keys.get_signing_key_from_jwt(access)
+        return jwt.decode(access, key.key, algorithms=['ES256', 'RS256'], issuer=self.issuer,
+                          audience='authenticated', options={'require': ['iss', 'aud', 'sub', 'exp']})
+
     def identity(self, tokens):
         try:
             access = tokens['access_token']
             refresh = tokens['refresh_token']
-            payload = access.split('.')[1]
-            claims = json.loads(base64.urlsafe_b64decode(payload + '=' * (-len(payload) % 4)))
+            claims = self.verified_claims(access)
             subject = claims['sub']
             expires = claims['exp']
-            audience = claims['aud']
-            if (claims['iss'] != self.issuer or not isinstance(expires, int) or expires <= int(time.time())
-                    or not (audience == 'authenticated' or isinstance(audience, list) and 'authenticated' in audience)
-                    or not isinstance(subject, str) or not 1 <= len(subject) <= 128):
+            if type(expires) is not int or not isinstance(subject, str) or not 1 <= len(subject) <= 128:
                 raise ValueError()
-        except (KeyError, ValueError, TypeError, IndexError, AttributeError):
+        except jwt.PyJWKClientConnectionError:
+            raise ProviderError(503) from None
+        except (jwt.PyJWTError, KeyError, ValueError, TypeError, IndexError, AttributeError):
             raise ProviderError(401) from None
-        # Claims above only reject input. They are trusted after GoTrue /user
-        # validates the signed JWT and returns the same verified account.
+        # Fetch current account status rather than using email claims alone.
         user = self.call('GET', '/user', token=access)
         if user.get('id') != subject or not user.get('email_confirmed_at') or not user.get('email'):
             raise ProviderError(401)

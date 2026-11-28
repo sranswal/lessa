@@ -10,6 +10,8 @@ from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
 SCHEMA_NAME = 'lessa'
+PRIVATE_SCHEMA_VERSION = 1
+FRONTEND_ROLES = ('anon', 'authenticated', 'authenticator', 'service_role')
 WRITE_LOCK = 734551821
 ORDERED_TABLES = ('topics', 'concepts', 'prerequisites', 'threads', 'lesson_runs', 'assessment_sessions')
 _TIMESTAMP = """to_char(statement_timestamp() AT TIME ZONE 'UTC' %s, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')"""
@@ -68,9 +70,13 @@ class Postgres:
         self.schema = os.getenv('LESSA_POSTGRES_SCHEMA', SCHEMA_NAME)
         if not re.fullmatch(r'lessa(?:_[a-z0-9_]{1,48})?', self.schema):
             raise ValueError('LESSA_POSTGRES_SCHEMA must be lessa or begin with lessa_.')
-        sslmode = conninfo_to_dict(url).get('sslmode')
-        if sslmode not in ('require', 'verify-ca', 'verify-full'):
-            sslmode = 'require'
+        settings = conninfo_to_dict(url)
+        sslmode = settings.get('sslmode', 'require')
+        loopback = ('localhost', '127.0.0.1', '::1')
+        is_local_without_tls = (sslmode == 'disable' and settings.get('host') in loopback
+                                and (not settings.get('hostaddr') or settings['hostaddr'] in loopback))
+        if not is_local_without_tls and sslmode not in ('require', 'verify-ca', 'verify-full'):
+            raise ValueError('Use a TLS-enforcing sslmode for PostgreSQL outside isolated loopback.')
         options = dict(connect_timeout=12, sslmode=sslmode, row_factory=row_factory, prepare_threshold=None)
         self.pool = connection_pool(url, options) if pooled else None
         search_path = sql.SQL('SET LOCAL search_path TO {}, pg_catalog').format(
@@ -101,6 +107,40 @@ class Postgres:
         self.connection.execute(sql.SQL('CREATE SCHEMA IF NOT EXISTS {}').format(
             sql.Identifier(self.schema),
         ))
+
+    def secure_private_schema(self):
+        """Version the private schema and remove Supabase frontend privileges."""
+        schema = sql.Identifier(self.schema)
+        roles = self.connection.execute(
+            'SELECT rolname FROM pg_roles WHERE rolname = ANY(%s)', (list(FRONTEND_ROLES),)
+        ).fetchall()
+        grantees = sql.SQL(', ').join([sql.SQL('PUBLIC'), *(sql.Identifier(row[0]) for row in roles)])
+        for restriction in (
+            'REVOKE ALL ON SCHEMA {} FROM {}',
+            'REVOKE ALL ON ALL TABLES IN SCHEMA {} FROM {}',
+            'REVOKE ALL ON ALL SEQUENCES IN SCHEMA {} FROM {}',
+            'REVOKE ALL ON ALL FUNCTIONS IN SCHEMA {} FROM {}',
+            'ALTER DEFAULT PRIVILEGES IN SCHEMA {} REVOKE ALL ON TABLES FROM {}',
+            'ALTER DEFAULT PRIVILEGES IN SCHEMA {} REVOKE ALL ON SEQUENCES FROM {}',
+        ):
+            self.connection.execute(sql.SQL(restriction).format(schema, grantees))
+        self.connection.execute('CREATE TABLE IF NOT EXISTS private_schema_migrations (version INTEGER PRIMARY KEY)')
+        self.connection.execute('INSERT INTO private_schema_migrations VALUES (%s) ON CONFLICT DO NOTHING',
+                                (PRIVATE_SCHEMA_VERSION,))
+        tables = self.connection.execute(
+            "SELECT tablename FROM pg_tables WHERE schemaname=%s AND NOT rowsecurity", (self.schema,)
+        ).fetchall()
+        for table in tables:
+            self.connection.execute(sql.SQL('ALTER TABLE {}.{} ENABLE ROW LEVEL SECURITY').format(
+                schema, sql.Identifier(table[0])))
+
+    def check_private_schema(self, *, managed):
+        expected = ('private_schema_migrations', 'identity_migrations') if managed else ('private_schema_migrations',)
+        for table in expected:
+            result = self.connection.execute(sql.SQL('SELECT 1 FROM {}.{} WHERE version=%s').format(
+                sql.Identifier(self.schema), sql.Identifier(table)), (PRIVATE_SCHEMA_VERSION,)).fetchone()
+            if result is None:
+                raise RuntimeError('Run the approved application schema migration before serving requests.')
 
     def execute(self, sql, args=()):
         if sql.strip() == 'BEGIN IMMEDIATE':

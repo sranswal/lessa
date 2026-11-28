@@ -1,5 +1,7 @@
 # Lessa 2.0 architecture decisions
 
+Sprint 02.1 selected Supabase for both Auth and PostgreSQL. This file retains the earlier discovery alternatives. The [current deployment guide](../../DEPLOYMENT.md) describes the consolidated design.
+
 Proposed · 28 November 2026 · inspected at `62f92ee`. A proposal becomes accepted when an owner records the decision, alternatives, approved scope and evidence from the relevant spike.
 
 ## ADR 01 · Public HTML with an independent Flutter application

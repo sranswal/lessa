@@ -16,7 +16,7 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 
 from .identity_provider import ProviderError, Supabase
-from .workspace import ACTIVE_RUNS, db, digest, profile
+from .workspace import ACTIVE_RUNS, db, digest, postgres_url, profile
 
 router = APIRouter(prefix='/api/auth')
 COOKIE = 'lessa_session'
@@ -51,8 +51,8 @@ def validate_configuration():
         raise RuntimeError('Configure exactly one HTTPS app origin or a loopback test origin.')
     if os.getenv('LESSA_DB_PATH') and url.hostname not in ('localhost', '127.0.0.1', '::1'):
         raise RuntimeError('Managed auth requires PostgreSQL outside loopback.')
-    if not os.getenv('LESSA_DB_PATH') and not os.getenv('NEON_CONNECTION_STRING'):
-        raise RuntimeError('Configure a dedicated learner database.')
+    if not os.getenv('LESSA_DB_PATH') and not postgres_url():
+        raise RuntimeError('Configure DATABASE_URL or explicitly select loopback SQLite.')
     Supabase()
     cipher()
 

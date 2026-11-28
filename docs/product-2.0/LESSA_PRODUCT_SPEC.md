@@ -2,6 +2,8 @@
 
 Discovery proposal · 28 November 2026 · source baseline `62f92ee`
 
+Sprint 02.1 consolidated identity and learner data on Supabase Auth and private Supabase PostgreSQL. Supabase Storage is reserved for future files. See the [current infrastructure decision](../SUPABASE_CONSOLIDATION.md).
+
 Lessa helps learners ask a question naturally, see an explanation take shape, demonstrate understanding, and return to a lesson or next step informed by their own work. The first independent product release serves individual learners in a deliberately limited pilot. The intended audience includes school learners, with admission of minors gated by the privacy plan. Pilot participation and entitlement are separate from whether the public site can be visited.
 
 The current Gemini API terms restrict API clients directed to or likely to be accessed by people under 18. This is a provider eligibility gate as well as a product privacy concern. Launch the public preview without provider calls. A closed adult pilot using Gemini still needs a terms and audience review. Any live product for minors needs a separately approved provider and data policy. [Gemini API age requirements](https://aistudio.google.com/docs/terms#age-requirements)

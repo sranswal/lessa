@@ -1,4 +1,4 @@
-"""Copy a Lessa SQLite snapshot to the configured Neon database."""
+"""Copy a Lessa SQLite snapshot to the configured PostgreSQL database."""
 import argparse
 from contextlib import closing
 import json
@@ -34,7 +34,7 @@ def backup_sqlite(source, backup):
 
 def import_snapshot(path):
     if not postgres_url():
-        raise RuntimeError('Configure NEON_CONNECTION_STRING and unset LESSA_DB_PATH for import.')
+        raise RuntimeError('Configure DATABASE_URL and unset LESSA_DB_PATH for import.')
     initialize(seed_accounts=False)
     source = sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True)
     try:
@@ -52,7 +52,7 @@ def import_snapshot(path):
                 id TEXT PRIMARY KEY, source_counts TEXT NOT NULL
             )""")
             if target.execute("SELECT 1 FROM migration_history WHERE id='sqlite-v1'").fetchone():
-                raise RuntimeError('This Neon schema already has a completed SQLite import.')
+                raise RuntimeError('This PostgreSQL schema already has a completed SQLite import.')
             for table in TABLES:
                 if table not in REFERENCE_TABLES and target.execute(f'SELECT 1 FROM {table} LIMIT 1').fetchone():
                     raise RuntimeError(f'Destination already contains application data in {table}.')

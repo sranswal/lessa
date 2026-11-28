@@ -4,6 +4,8 @@ For the Lessa 2.0 public site, scripted preview, and local Flutter entry, see th
 
 For individual accounts and the isolated identity fixture, see the [authentication guide](docs/AUTHENTICATION.md).
 
+The current managed infrastructure uses [Supabase Auth and private Supabase PostgreSQL](DEPLOYMENT.md). The [consolidation record](docs/SUPABASE_CONSOLIDATION.md) covers the previous dual-provider design and verification.
+
 **Lessa, where learning comes alive.**
 
 See [Product vision](PRODUCT_VISION.md) for the implemented platform, the
