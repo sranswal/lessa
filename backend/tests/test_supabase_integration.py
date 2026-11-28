@@ -91,6 +91,29 @@ def test_dedicated_supabase_auth_postgres_and_isolation(monkeypatch):
             assert a.put('/api/auth/profile', json={'role': 'teacher'}, headers=HEADERS).status_code == 422
             first, second = classroom(a, 'Synthetic first class'), classroom(b, 'Synthetic second class')
             assert save_board(a, first)['revision'] > 0 and save_board(b, second)['revision'] > 0
+            updated_profile = a.put('/api/auth/profile', headers=HEADERS, json={
+                'name': 'Acceptance Learner A', 'academic_level': 'Class 10',
+                'subjects': ['math'], 'curriculum': 'class10-math',
+                'language': 'hinglish', 'mode': 'chat', 'goal': 'Review factorization',
+                'complete': True, 'step': 5,
+            })
+            assert updated_profile.status_code == 200
+            quiz = a.post('/api/learner/assessments', headers=HEADERS,
+                          json={'kind': 'concept_quiz', 'concept_id': 'prime-factorization'}).json()
+            missed = a.post(f"/api/learner/assessments/{quiz['id']}/submit", headers=HEADERS, json={
+                'answers': [{'id': quiz['questions'][0]['id'], 'answer': '2'}],
+            }).json()
+            assert missed['recommendation']['activity'] == 'targeted'
+            assert missed['recommendation']['concept_id'] == 'prime-factorization'
+            practice = a.post('/api/learner/targeted-practice', headers=HEADERS,
+                              json={'concept_id': 'prime-factorization'}).json()
+            question = practice['questions'][0]
+            expected = {'class10-prime-factorization': '7', 'class10-variant-prime-factorization': '5'}
+            revised = a.post(f"/api/learner/assessments/{practice['id']}/submit", headers=HEADERS, json={
+                'answers': [{'id': question['id'], 'answer': expected[question['id']]}],
+            }).json()
+            assert revised['attempts'][0]['outcome'] == 'correct'
+            assert revised['recommendation'] != missed['recommendation']
             assess(a, True)
             other_assessment = assess(b, False)
             assert a.post(f'/api/learner/assessments/{other_assessment}/skip', headers=HEADERS).status_code == 404
@@ -106,6 +129,7 @@ def test_dedicated_supabase_auth_postgres_and_isolation(monkeypatch):
             assert a.post('/api/auth/logout', headers=HEADERS).status_code == 204
             assert a.get('/api/me').status_code == 401
             assert a.post('/api/auth/login', headers=HEADERS, json=bodies[0]).status_code == 200
+            learning_before_restart = a.get('/api/learner').json()
             cookie_a = a.cookies.get(identity.COOKIE)
             cookie_b = b.cookies.get(identity.COOKIE)
             jar_a = [copy(item) for item in a.cookies.jar]
@@ -137,6 +161,12 @@ def test_dedicated_supabase_auth_postgres_and_isolation(monkeypatch):
             assert a.get('/api/me').json()['id'] == internal[0]
             assert a.get(f'/api/threads/{first}/board').json()['revision'] > 0
             assert b.get('/api/me').json()['id'] == internal[1]
+            restored_profile = a.get('/api/me').json()
+            assert restored_profile['preferences']['language'] == 'hinglish'
+            assert restored_profile['goal'] == 'Review factorization'
+            restored_learning = a.get('/api/learner').json()
+            assert restored_learning['recommendation'] == learning_before_restart['recommendation']
+            assert restored_learning['evidence'] == learning_before_restart['evidence']
             print('PostgreSQL board and browser sessions restored after application restart.')
             with connect(a, first) as socket:
                 assert socket.receive_json()['type'] == 'connected'
@@ -173,7 +203,7 @@ def test_dedicated_supabase_auth_postgres_and_isolation(monkeypatch):
             assert b.get('/api/me').status_code == 401
             assert b.post('/api/auth/login', headers=HEADERS, json=bodies[1]).status_code == 401
             print('Recovery, reset, expiration, socket logout, deletion, and disabling passed.')
-        with psycopg.connect(os.environ['DATABASE_URL'], sslmode='require', connect_timeout=6) as connection:
+        with psycopg.connect(os.environ['DATABASE_URL'], sslmode=info.get('sslmode', 'require'), connect_timeout=6) as connection:
             assert connection.execute('SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()').fetchone()[0]
             for role in ('anon', 'authenticated'):
                 assert not connection.execute("SELECT has_schema_privilege(%s,'lessa','USAGE')", (role,)).fetchone()[0]

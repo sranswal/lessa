@@ -14,10 +14,13 @@ String categoryLabel(Object? category) => switch (category) {
 };
 
 String masteryLabel(Json concept) => switch (concept['status']) {
-  'mastered' => 'Mastered',
-  'developing' => 'Developing',
-  'weak' => 'Needs reinforcement',
-  _ => 'Not yet assessed',
+  'mastered' => 'Demonstrated understanding',
+  'developing' => 'Developing understanding',
+  'weak' => 'Needs practice',
+  _ =>
+    (concept['attempts'] as int? ?? 0) > 0
+        ? 'Attempted · more evidence needed'
+        : 'Not yet assessed',
 };
 
 Color _stateColor(Json concept) => switch (concept['status']) {
@@ -27,23 +30,28 @@ Color _stateColor(Json concept) => switch (concept['status']) {
   _ => brandMuted,
 };
 
+String recommendationButtonLabel(Json recommendation) =>
+    switch (recommendation['activity']) {
+      'targeted' => 'Practice this concept',
+      'review' => 'Start revision',
+      _ => 'Open recommended lesson',
+    };
+
 class AdaptiveOverview extends StatelessWidget {
   const AdaptiveOverview({
     super.key,
     required this.data,
     required this.onDiagnostic,
-    required this.onLesson,
+    required this.onRecommendation,
     required this.onAssessment,
-    required this.onTargeted,
     this.showGraph = false,
     this.progressKey,
     this.practiceKey,
   });
   final Json data;
   final VoidCallback? onDiagnostic;
-  final ValueChanged<Json>? onLesson;
+  final ValueChanged<Json>? onRecommendation;
   final void Function(String, String)? onAssessment;
-  final VoidCallback? onTargeted;
   final bool showGraph;
   final Key? progressKey;
   final Key? practiceKey;
@@ -59,7 +67,7 @@ class AdaptiveOverview extends StatelessWidget {
         (a, b) => (a['due_on'] as String).compareTo(b['due_on'] as String),
       );
     final today = data['today'] as String;
-    final recommendation = data['recommendation'] as Json;
+    final recommendation = data['recommendation'] as Json?;
     final learningProgress = concepts.isEmpty
         ? 0.0
         : assessed.length / concepts.length;
@@ -78,7 +86,7 @@ class AdaptiveOverview extends StatelessWidget {
                 concepts.length,
                 'concepts assessed ·',
                 mastery,
-                'mastered',
+                'with demonstrated understanding',
               ].join(' '),
             ),
             const Text('Coverage of tracked Class 10 Mathematics concepts'),
@@ -119,30 +127,30 @@ class AdaptiveOverview extends StatelessWidget {
           ],
         ),
         _SectionCard(
-          title: 'Recommended next lesson',
+          title: 'Recommended next activity',
           children: [
-            Text(
-              [recommendation['title'], recommendation['action']].join(' · '),
-            ),
-            Text(recommendation['reason'] as String),
-            Wrap(
-              spacing: 10,
-              runSpacing: 8,
-              children: [
-                FilledButton.tonalIcon(
+            if (recommendation == null)
+              const Text(
+                'Open a Mathematics concept or complete a diagnostic '
+                'to get a suggested next step.',
+              )
+            else ...[
+              Text(
+                [recommendation['title'], recommendation['action']].join(' · '),
+              ),
+              Text(recommendation['reason'] as String),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton.tonalIcon(
                   key: practiceKey,
-                  onPressed: onTargeted,
-                  icon: const Icon(Icons.edit_note),
-                  label: const Text('Try adaptive practice'),
-                ),
-                OutlinedButton(
-                  onPressed: onLesson == null
+                  onPressed: onRecommendation == null
                       ? null
-                      : () => onLesson!(recommendation),
-                  child: const Text('Open recommended lesson'),
+                      : () => onRecommendation!(recommendation),
+                  icon: const Icon(Icons.arrow_forward),
+                  label: Text(recommendationButtonLabel(recommendation)),
                 ),
-              ],
-            ),
+              ),
+            ],
           ],
         ),
         if (showGraph)
@@ -412,7 +420,10 @@ class _SectionCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 9,
         children: [
-          Text(title, style: Theme.of(context).textTheme.titleLarge),
+          Semantics(
+            header: true,
+            child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+          ),
           ...children,
         ],
       ),
@@ -646,7 +657,7 @@ class _AssessmentPageState extends State<AssessmentPage> {
               children: [
                 FilledButton(
                   onPressed: () => Navigator.pop(context, recommendation),
-                  child: const Text('Open recommended lesson'),
+                  child: Text(recommendationButtonLabel(recommendation)),
                 ),
                 TextButton(
                   onPressed: () => Navigator.pop(context),
@@ -685,6 +696,7 @@ class _AssessmentPageState extends State<AssessmentPage> {
                 TextButton.icon(
                   onPressed: () => Navigator.pop(context, {
                     'concept_id': attempt['concept_id'],
+                    'activity': 'lesson',
                     'draft':
                         "Please explain this mistake visually. Question: ${attempt['prompt']} My answer: ${attempt['answer']}",
                   }),

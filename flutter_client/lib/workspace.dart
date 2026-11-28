@@ -200,6 +200,11 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
 
   Future<void> _recommended(Json decision) async {
     final concept = decision['concept_id'] as String;
+    final activity = decision['activity'];
+    if (activity == 'targeted' || activity == 'review') {
+      await _assessment(activity as String, concept);
+      return;
+    }
     final existing = _threads
         .where((thread) => thread['concept_id'] == concept)
         .firstOrNull;
@@ -227,7 +232,7 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
     if (next != null) {
       await _recommended(next);
     } else {
-      await _load();
+      await _load(refreshCatalog: false);
     }
   }
 
@@ -240,8 +245,9 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
       progressKey: graph ? null : _intelligenceTarget,
       practiceKey: graph ? null : _practiceTarget,
       onDiagnostic: _busy ? null : () => _run(() => _assessment('diagnostic')),
-      onLesson: _busy ? null : (decision) => _run(() => _recommended(decision)),
-      onTargeted: _busy ? null : () => _run(() => _assessment('targeted')),
+      onRecommendation: _busy
+          ? null
+          : (decision) => _run(() => _recommended(decision)),
       onAssessment: _busy
           ? null
           : (kind, concept) => _run(() => _assessment(kind, concept)),
@@ -476,7 +482,9 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
     final activity = student['activity'] as Json;
     final diagnostic = _learning?['diagnostic'];
     final recommendation = _learning?['recommendation'] as Json?;
-    final needsDiagnostic = diagnostic != 'completed' || recommendation == null;
+    final needsDiagnostic =
+        recommendation == null ||
+        (diagnostic != 'completed' && recommendation['activity'] == 'lesson');
     final mathAvailable = _catalog.any((subject) => subject['id'] == 'math');
     return _stack([
       _heading(
@@ -540,7 +548,7 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
                         next != null
                             ? 'Continue lesson'
                             : !needsDiagnostic
-                            ? 'Open recommended lesson'
+                            ? recommendationButtonLabel(recommendation)
                             : diagnostic == 'open'
                             ? 'Continue diagnostic'
                             : mathAvailable
@@ -1106,6 +1114,35 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
       ),
   ]);
 
+  Widget _recentImprovements() {
+    final evidence = rows(_learning?['evidence']);
+    final latestByConcept = <Object?, Json>{};
+    final improved = <Object?>{};
+    // The API returns attempts newest first. Only a latest correct answer
+    // paired with an earlier incorrect answer is shown as improvement.
+    for (final attempt in evidence) {
+      final concept = attempt['concept_id'];
+      final latest = latestByConcept.putIfAbsent(concept, () => attempt);
+      if (latest['outcome'] == 'correct' && attempt['outcome'] == 'incorrect') {
+        improved.add(concept);
+      }
+    }
+    return _panel(
+      _stack([
+        _title('Recent improvements'),
+        if (improved.isEmpty)
+          const Text(
+            'A correct answer after an earlier incorrect attempt '
+            'will appear here.',
+          ),
+        for (final concept in rows(
+          _learning?['concepts'],
+        ).where((concept) => improved.contains(concept['id'])))
+          Text('${concept['title']} · Correct on a recent attempt'),
+      ]),
+    );
+  }
+
   Widget _progressPage() => _stack([
     _heading('Progress'),
     for (final subject in _catalog)
@@ -1144,6 +1181,7 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
       ),
       _learningActions(),
       _adaptive(),
+      _recentImprovements(),
     ],
   ]);
 

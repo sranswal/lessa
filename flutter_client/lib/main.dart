@@ -83,6 +83,7 @@ class LessonPage extends StatefulWidget {
 class _LessonPageState extends State<LessonPage>
     with SingleTickerProviderStateMixin {
   final _composer = TextEditingController();
+  String? _submittedDraft;
   final _record = AudioRecorder();
   final _board = <BoardItem>[];
   final _boardRevision = BoardRevision();
@@ -473,7 +474,10 @@ class _LessonPageState extends State<LessonPage>
       if (!_usable) return;
       final thread = await widget.api.thread(widget.thread['id'] as String);
       if (!_usable) return;
-      setState(() => _history = (thread['messages'] as List).cast<Json>());
+      setState(() {
+        _history = (thread['messages'] as List).cast<Json>();
+        _student = _teacher = '';
+      });
       final ready = _ready = Completer<bool>();
       await _socket.connect(
         baseUrl: serverUrl,
@@ -732,7 +736,14 @@ class _LessonPageState extends State<LessonPage>
     _speaking = false;
     _cancelBoardUpdates();
     unawaited(_stopMic());
-    _showError(_error ?? message);
+    _submittedDraft = null;
+    _showError(
+      _error ??
+          (_hasConnected
+              ? 'Connection lost. Reconnect to load saved work. Check history before '
+                    'sending an unfinished question again.'
+              : message),
+    );
     if (_ready case final ready? when !ready.isCompleted) ready.complete(false);
     _debug('lesson transport disconnected');
   }
@@ -886,6 +897,10 @@ class _LessonPageState extends State<LessonPage>
           }
         });
       case 'turn_complete':
+        if (_submittedDraft case final draft? when _composer.text == draft) {
+          _composer.clear();
+        }
+        _submittedDraft = null;
         if (_liveTeacher case final teacher? when _videoTurn) {
           teacher.finishSpeech();
         } else {
@@ -909,6 +924,7 @@ class _LessonPageState extends State<LessonPage>
           setState(() => _state = _speaking ? LessonState.speaking : _idle);
         }
       case 'error':
+        _submittedDraft = null;
         if (event['message'] case final String message) _showError(message);
     }
     _present();
@@ -998,7 +1014,19 @@ class _LessonPageState extends State<LessonPage>
   }
 
   void _sendQuestion() {
-    if (_submitQuestion(_composer.text.trim())) _composer.clear();
+    if (!_connected || _busy || _submittedDraft != null) return;
+    final draft = _composer.text;
+    if (draft.trim().isEmpty) {
+      _showError('Enter a question before sending.');
+      return;
+    }
+    if (_submitQuestion(draft.trim())) {
+      if (_chat) {
+        _submittedDraft = draft;
+      } else {
+        _composer.clear();
+      }
+    }
   }
 
   bool _submitQuestion(String text) {
@@ -1465,9 +1493,12 @@ class _LessonPageState extends State<LessonPage>
       if (_error != null)
         Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: Text(
-            _error!,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          child: Semantics(
+            liveRegion: true,
+            child: Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ),
         ),
       const SizedBox(height: 16),
@@ -1545,13 +1576,18 @@ class _LessonPageState extends State<LessonPage>
           icon: const Icon(Icons.chat_bubble_outline),
           label: Text(
             widget.thread['demo_mode'] == true
-                ? 'Start scripted demo'
-                : 'Start Chat Mode',
+                ? (_hasConnected
+                      ? 'Reconnect scripted chat'
+                      : 'Start scripted demo')
+                : (_hasConnected ? 'Reconnect Chat Mode' : 'Start Chat Mode'),
           ),
         ),
       ] else ...[
         if (_demo) ...[
-          const Text('Scripted demo · text only'),
+          const Text(
+            'Scripted examples use the selected lesson. Questions are '
+            'saved in your class history when the turn completes.',
+          ),
           if (widget.thread['topic_id'] == 'pythagoras')
             OutlinedButton(
               onPressed: _state == LessonState.thinking
@@ -1643,7 +1679,9 @@ class _LessonPageState extends State<LessonPage>
                   minLines: 1,
                   maxLines: 4,
                   decoration: const InputDecoration(
-                    hintText: 'Type a question · Shift+Enter for a new line',
+                    labelText: 'Type a question',
+                    helperText: 'Enter to send · Shift+Enter for a new line',
+                    helperMaxLines: 2,
                     isDense: true,
                     border: OutlineInputBorder(),
                   ),
@@ -1652,7 +1690,12 @@ class _LessonPageState extends State<LessonPage>
             ),
             const SizedBox(width: spaceSmall),
             IconButton.filled(
-              onPressed: _sendQuestion,
+              onPressed:
+                  _busy ||
+                      (_chat && _state == LessonState.thinking) ||
+                      _submittedDraft != null
+                  ? null
+                  : _sendQuestion,
               tooltip: 'Send question',
               icon: const Icon(Icons.arrow_upward_rounded),
             ),

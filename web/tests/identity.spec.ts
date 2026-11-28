@@ -109,6 +109,17 @@ test("isolated browser accounts onboard, restore a lesson, recover and delete", 
   const second = await browser.newContext({ baseURL: origin });
   try {
     const a = await first.newPage();
+    await a.addInitScript(() => {
+      const testWindow = window as Window & { lastLessonSocket?: WebSocket };
+      window.WebSocket = class extends WebSocket {
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols);
+          if (new URL(url.toString(), location.href).pathname === "/ws/lesson") {
+            testWindow.lastLessonSocket = this;
+          }
+        }
+      };
+    });
     const b = await second.newPage();
     await b.setViewportSize({ width: 390, height: 844 });
     await a.goto("/app/");
@@ -167,10 +178,33 @@ test("isolated browser accounts onboard, restore a lesson, recover and delete", 
     });
     await tapFlutter(a, "Start scripted demo");
     await expect.poll(() => lessonEvents).toContain("connected");
-    await tapFlutter(a, "Explain simpler");
+    await tapFlutter(a, "Send question");
+    const composer = a.getByRole("textbox", { name: "Type a question" });
+    await composer.click({ force: true, timeout: 8_000 });
+    await a.keyboard.type("Explain prime factorization");
+    await a.keyboard.press("Shift+Enter");
+    await a.keyboard.type("Can you show the factors?");
+    await a.keyboard.press("Enter");
     await expect.poll(() => lessonEvents).toContain("turn_complete");
     expect(lessonEvents).toContain("whiteboard");
     await capture(a, info, "scripted-classroom");
+    const savedBeforeDrop = await (await a.request.get(`/api/threads/${classData.id}`)).json();
+    expect(savedBeforeDrop.messages).toEqual(expect.arrayContaining([
+      expect.objectContaining({ role: "student", text: "Explain prime factorization\nCan you show the factors?" }),
+    ]));
+    await a.evaluate(() => {
+      const socket = (window as Window & { lastLessonSocket?: WebSocket }).lastLessonSocket;
+      if (!socket) throw new Error("No classroom WebSocket was captured");
+      socket.close(4001, "fixture disconnect");
+    });
+    await expect.poll(async () => {
+      const thread = await (await a.request.get(`/api/threads/${classData.id}`)).json();
+      return Boolean(thread.runs[0]?.ended_at);
+    }).toBe(true);
+    await expect(a.getByRole("button", { name: "Reconnect scripted chat" })).toBeVisible();
+    const connections = lessonEvents.filter(type => type === "connected").length;
+    await tapFlutter(a, "Reconnect scripted chat");
+    await expect.poll(() => lessonEvents.filter(type => type === "connected").length).toBe(connections + 1);
     await tapFlutter(a, "End Class");
     const quizStarted = a.waitForResponse(response =>
       response.url().endsWith("/api/learner/assessments") && response.request().method() === "POST");
@@ -184,19 +218,22 @@ test("isolated browser accounts onboard, restore a lesson, recover and delete", 
     expect((await b.request.post(`/api/learner/assessments/${quiz.id}/submit`, {
       headers, data: { answers },
     })).status()).toBe(404);
-    await a.getByRole("textbox", { name: "Your answer" }).fill("7", { timeout: 8_000 });
+    await a.getByRole("textbox", { name: "Your answer" }).fill("2", { timeout: 8_000 });
     const submission = a.waitForResponse(response =>
       response.url().endsWith(`/api/learner/assessments/${quiz.id}/submit`));
     await tapFlutter(a, "See results");
     const submitted = await submission;
     expect(submitted.ok()).toBeTruthy();
-    expect((await submitted.json()).state).toBe("completed");
+    const initialResult = await submitted.json();
+    expect(initialResult).toMatchObject({
+      state: "completed", recommendation: { concept_id: concept.id, activity: "targeted" },
+    });
     const dashboard = a.waitForResponse(response => response.url().endsWith("/api/learner") && response.ok());
     await a.reload();
     const progress = await (await dashboard).json();
     expect(progress.completed_assessments).toContainEqual({ kind: "concept_quiz", count: 1 });
     expect(progress.evidence).toEqual(expect.arrayContaining([
-      expect.objectContaining({ concept_id: concept.id, outcome: "correct" }),
+      expect.objectContaining({ concept_id: concept.id, outcome: "incorrect" }),
     ]));
     expect(progress.concepts).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: concept.id, estimate: expect.any(Number) }),
@@ -205,6 +242,56 @@ test("isolated browser accounts onboard, restore a lesson, recover and delete", 
     await enableFlutterAccessibility(a);
     await expect(a.getByRole("button", { name: "Continue lesson" })).toBeVisible();
     await capture(a, info, "dashboard-returning");
+    if (process.env.LESSA_SCREENSHOT_DIR) {
+      const timings = await a.evaluate(() => {
+        const paths = new Set(["/api/auth/configuration", "/api/me", "/api/catalog", "/api/threads", "/api/learner"]);
+        return performance.getEntriesByType("resource").flatMap(entry => {
+          const path = new URL(entry.name).pathname;
+          return paths.has(path) ? [{ path, milliseconds: Math.round(entry.duration) }] : [];
+        });
+      });
+      console.log("Loopback dashboard request sample", timings);
+    }
+
+    await tapFlutter(a, "Progress");
+    await expect(a.getByRole("heading", { name: "Progress", exact: true })).toBeVisible();
+    await capture(a, info, "progress-before-revision");
+    const revisionStarted = a.waitForResponse(response =>
+      response.url().endsWith("/api/learner/targeted-practice") && response.ok());
+    await tapFlutter(a, "Practice this concept");
+    const revision = await (await revisionStarted).json();
+    await capture(a, info, "targeted-revision");
+    const question = revision.questions[0];
+    const revisionAnswer = question.id === "class10-prime-factorization" ? "7" : "5";
+    expect(["class10-prime-factorization", "class10-variant-prime-factorization"]).toContain(question.id);
+    await a.getByRole("textbox", { name: "Your answer" }).click({ force: true, timeout: 8_000 });
+    await a.keyboard.type(revisionAnswer);
+    const revisionSaved = a.waitForResponse(response =>
+      response.url().endsWith(`/api/learner/assessments/${revision.id}/submit`), { timeout: 10_000 });
+    await tapFlutter(a, "See results");
+    const revisionResult = await (await revisionSaved).json();
+    expect(revisionResult.attempts).toEqual([
+      expect.objectContaining({ concept_id: concept.id, outcome: "correct" }),
+    ]);
+    await expect(a.getByRole("button", { name: "Back to workspace" })).toBeVisible();
+    await capture(a, info, "revision-results");
+    await tapFlutter(a, "Back to workspace");
+    const afterRevision = await (await a.request.get("/api/learner")).json();
+    const beforeConcept = progress.concepts.find((item: { id: string }) => item.id === concept.id);
+    const revisedConcept = afterRevision.concepts.find((item: { id: string }) => item.id === concept.id);
+    expect(revisedConcept.estimate).toBeGreaterThan(beforeConcept.estimate);
+    expect(afterRevision.recommendation).not.toEqual(progress.recommendation);
+
+    const retryRevision = await a.request.post(`/api/learner/assessments/${revision.id}/submit`, {
+      headers, data: { answers: [{ id: question.id, answer: revisionAnswer, reasoning: "" }] },
+    });
+    expect(retryRevision.ok()).toBeTruthy();
+    expect((await (await a.request.get("/api/learner")).json()).evidence).toEqual(afterRevision.evidence);
+    expect(afterRevision.evidence).toEqual(expect.arrayContaining([
+      expect.objectContaining({ concept_id: concept.id, outcome: "correct" }),
+      expect.objectContaining({ concept_id: concept.id, outcome: "incorrect" }),
+    ]));
+
     expect((await b.request.get(`/api/threads/${id}/board`)).status()).toBe(404);
     expect((await b.request.get(`/api/threads/${classData.id}`)).status()).toBe(404);
     expect(await (await b.request.get("/api/threads")).json()).toEqual([]);
@@ -224,6 +311,9 @@ test("isolated browser accounts onboard, restore a lesson, recover and delete", 
     await a.getByRole("button", { name: "Log in", exact: true }).click();
     await expect(a).toHaveURL(/\/app\/$/);
     expect((await (await a.request.get(`/api/threads/${id}/board`)).json()).revision).toBeGreaterThan(0);
+    const restoredLearning = await (await a.request.get("/api/learner")).json();
+    expect(restoredLearning.evidence).toEqual(afterRevision.evidence);
+    expect(restoredLearning.recommendation).toEqual(afterRevision.recommendation);
     await enableFlutterAccessibility(a);
     const restored = a.waitForResponse(response => response.url().endsWith(`/api/threads/${classData.id}`) && response.ok());
     await a.getByRole("button", { name: "Continue lesson" }).click({ force: true, timeout: 8_000 });
@@ -232,6 +322,20 @@ test("isolated browser accounts onboard, restore a lesson, recover and delete", 
     expect(saved.messages.length).toBeGreaterThan(0);
     await expect(a.getByRole("button", { name: "Open conversation history" })).toBeVisible();
     await a.getByRole("button", { name: /^Return to (workspace|chapter)$/ }).click({ force: true, timeout: 8_000 });
+    const closingTab = await first.newPage();
+    await closingTab.goto("/app/");
+    await enableFlutterAccessibility(closingTab);
+    await tapFlutter(closingTab, "Continue lesson");
+    await tapFlutter(closingTab, "Start scripted demo");
+    await expect(closingTab.getByRole("button", { name: "End Class" })).toBeVisible();
+    await closingTab.close();
+    await expect.poll(async () => {
+      const thread = await (await a.request.get(`/api/threads/${classData.id}`)).json();
+      return Boolean(thread.runs[0]?.ended_at) && thread.runs.length > saved.runs.length;
+    }).toBe(true);
+    const afterClose = await (await a.request.get(`/api/threads/${classData.id}`)).json();
+    expect(afterClose.board).toEqual(saved.board);
+    expect(afterClose.messages).toEqual(saved.messages);
     const physics = await a.request.post("/api/threads", {
       headers, data: { subject_id: "physics", title: "My Physics questions" },
     });

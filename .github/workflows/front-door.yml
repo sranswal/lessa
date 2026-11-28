@@ -31,6 +31,16 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.12"
+      - name: Check tracked files for common credential formats
+        shell: bash
+        run: |
+          if git grep -IlE -e '-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY-----' -e 'AIza[0-9A-Za-z_-]{35}' -e 'sb_secret_[A-Za-z0-9_-]{20,}' -e 'gh[pousr]_[A-Za-z0-9]{30,}' -- .; then
+            echo 'Credential-like content detected in the listed files.'
+            exit 1
+          else
+            status=$?
+            test "$status" -eq 1
+          fi
       - name: Install locked web dependencies and Chromium
         working-directory: web
         run: |
@@ -48,6 +58,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip==26.2
           python -m pip install -r requirements.txt
+          python -m pip check
           LESSA_DB_PATH="$RUNNER_TEMP/lessa-tests.sqlite3" python -m pytest -q
       - name: Verify migrations and transactions against local PostgreSQL
         working-directory: backend

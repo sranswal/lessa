@@ -58,6 +58,8 @@ def test_diagnostic_skip_retry_and_persisted_evidence(database):
         second = client.post(path+'/submit',headers=auth,json=body).json()
         assert first==second
         assert first['recommendation']['action']=='Revisit a misconception'
+        assert first['recommendation']['activity']=='targeted'
+        assert 'saved answer' in first['recommendation']['reason']
         assert first['recommendation']['concept_id']=='hypotenuse'
         assert next(c for c in first['concepts'] if c['id']=='hypotenuse')['status']=='weak'
     with TestClient(app) as client:
@@ -65,6 +67,8 @@ def test_diagnostic_skip_retry_and_persisted_evidence(database):
         assert len(saved['evidence'])==6
         assert len(saved['review_history'])==6
         assert saved['diagnostic']=='completed'
+        assert saved['recommendation'] == first['recommendation']
+        assert saved['completed_assessments'] == [{'kind': 'diagnostic', 'count': 1}]
 
 
 @pytest.mark.parametrize(('key','answer','reason','category'), [

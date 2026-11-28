@@ -363,7 +363,14 @@ def decide(concepts, current=None):
         action, reason = 'Offer similar practice', 'Another attempt will strengthen the evidence for this concept.'
     else:
         action, reason = 'Show a visual example', 'This concept has not been assessed yet.'
-    return {'action':action,'reason':reason,'concept_id':target['id'],'topic_id':target['topic_id'],
+    activity = {
+        'Revisit a misconception': 'targeted',
+        'Review a concept': 'review',
+        'Ask a simpler question': 'targeted',
+        'Increase difficulty': 'targeted',
+        'Offer similar practice': 'targeted',
+    }.get(action, 'lesson')
+    return {'action':action,'activity':activity,'reason':reason,'concept_id':target['id'],'topic_id':target['topic_id'],
             'title':target['title'],'mastery':target['estimate']}
 
 
