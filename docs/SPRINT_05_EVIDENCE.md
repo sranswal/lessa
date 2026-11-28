@@ -39,3 +39,54 @@ Fonts include the checked-in OFL notices. The Lessa mark and icons are tracked a
 Project licensing and permission to publish the brand and historical assets still need
 an owner decision. No new publication license was inferred. The historical development
 and submission timeline remains intact.
+
+## Candidate and measured checks
+
+Candidate source SHA `1199f3e773360fd4ef3dc41824544ef8dca588b9`.
+Archive `lessa-pilot.zip`, 219 entries including the manifest. SHA-256
+`c68464de405f3e231c3f9c897929253099d7ae3d396c76a17cfbfe56e0dbbb28`.
+The archive and every manifest entry were checked before extraction.
+
+- Backend `python -m pytest -q -p no:cacheprovider` with dotenv disabled and a
+  disposable test directory. 119 passed, 4 gated skips.
+- PostgreSQL 17 with a disposable database and short-lived CA. Three tests passed.
+  The restricted role used certificate-verified TLS, a separate owner/migration
+  connection, and the exact runtime SQL. Schema creation and catalog and migration
+  updates were denied. Signup, classroom and assessment persistence, restart, and
+  deletion were accepted. Wrong-hostname and unrelated-CA connections failed.
+- The extracted release was smoke-tested using HTTPS/WSS ASGI requests, fixture
+  identity, and an actual restricted PostgreSQL login over verify-full. The
+  launcher served health, the landing page and Flutter deep links, denied an
+  unexpected Host and cross-origin writes, set a Secure HttpOnly SameSite=Lax
+  cookie, upgraded the authenticated lesson, and saved its board. This check
+  used ASGI request schemes. It did not terminate HTTPS through a public nginx
+  ingress or verify external WSS networking.
+- Chrome passed five public/seeded tests and the managed adaptive return-visit
+  suite against the same-origin release build. Verified keyboard skip-link
+  focus and visible outline, JavaScript-free transcript, small-screen layout,
+  reduced motion, onboarding, incorrect-to-correct targeted practice, evidence
+  persistence, transcript and board restoration, socket loss and reconnect,
+  abrupt tab closure, the accessible Whiteboard heading, rapid duplicate-keypress
+  suppression, and two-user isolation. The browser typed both assessment answers
+  using Chrome keyboard events after semantic-input fill proved unreliable.
+  Synthetic screenshots were saved
+  under the configured LESSA_SCREENSHOT_DIR.
+- The backend expiry test closed an open lesson after expiring its session. A
+  disposable child process exited during scripted whiteboard delivery before
+  the turn-complete frame. A fresh backend startup restored the committed board
+  and transcript. Assessment retry coverage checked for duplicate attempts.
+- Flutter analysis and same-origin Web build passed, with a font-assets warning.
+  The direct Flutter Chrome runner was blocked by the missing Windows Visual C++
+  toolchain required by SoLoud. Next.js build and TypeScript passed. Four Node
+  media bridge tests passed. pip check passed and npm audit reported zero
+  vulnerabilities.
+- A fresh local clone of the candidate installed locked npm dependencies, passed
+  TypeScript, and resolved the Flutter lockfile from the local cache. The
+  packaged worker smoke used the installed Python runtime and dependencies.
+- Hosted Supabase auth settings responded successfully. The approved development
+  DSN had no explicit CA and its system-trust verify-full probe failed certificate
+  validation. The Sprint 04 hosted owner-connection integration remains historical.
+  No hosted grant, login, TLS, SMTP, Google or deployment setting changed.
+- Workflow YAML parsed locally. Hosted Actions, live ingress syntax, real mail
+  delivery, OAuth consent and provider redirects, actual screen-reader traversal,
+  browser zoom/contrast audits, and challenge eligibility remain open.

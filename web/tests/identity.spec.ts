@@ -178,12 +178,14 @@ test("isolated browser accounts onboard, restore a lesson, recover and delete", 
     });
     await tapFlutter(a, "Start scripted demo");
     await expect.poll(() => lessonEvents).toContain("connected");
+    await expect(a.getByRole("heading", { name: "Whiteboard", exact: true })).toBeVisible();
     await tapFlutter(a, "Send question");
     const composer = a.getByRole("textbox", { name: "Type a question" });
     await composer.click({ force: true, timeout: 8_000 });
     await a.keyboard.type("Explain prime factorization");
     await a.keyboard.press("Shift+Enter");
     await a.keyboard.type("Can you show the factors?");
+    await a.keyboard.press("Enter");
     await a.keyboard.press("Enter");
     await expect.poll(() => lessonEvents).toContain("turn_complete");
     expect(lessonEvents).toContain("whiteboard");
@@ -192,6 +194,8 @@ test("isolated browser accounts onboard, restore a lesson, recover and delete", 
     expect(savedBeforeDrop.messages).toEqual(expect.arrayContaining([
       expect.objectContaining({ role: "student", text: "Explain prime factorization\nCan you show the factors?" }),
     ]));
+    expect(savedBeforeDrop.messages.filter((message: { role: string }) =>
+      message.role === "student")).toHaveLength(1);
     await a.evaluate(() => {
       const socket = (window as Window & { lastLessonSocket?: WebSocket }).lastLessonSocket;
       if (!socket) throw new Error("No classroom WebSocket was captured");
@@ -218,9 +222,10 @@ test("isolated browser accounts onboard, restore a lesson, recover and delete", 
     expect((await b.request.post(`/api/learner/assessments/${quiz.id}/submit`, {
       headers, data: { answers },
     })).status()).toBe(404);
-    await a.getByRole("textbox", { name: "Your answer" }).fill("2", { timeout: 8_000 });
+    await a.getByRole("textbox", { name: "Your answer" }).click({ force: true, timeout: 8_000 });
+    await a.keyboard.type("2");
     const submission = a.waitForResponse(response =>
-      response.url().endsWith(`/api/learner/assessments/${quiz.id}/submit`));
+      response.url().endsWith(`/api/learner/assessments/${quiz.id}/submit`), { timeout: 10_000 });
     await tapFlutter(a, "See results");
     const submitted = await submission;
     expect(submitted.ok()).toBeTruthy();
