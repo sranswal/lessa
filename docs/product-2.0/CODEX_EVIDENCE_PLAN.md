@@ -19,6 +19,12 @@ Discovery on 28 November 2026 IST used `gpt-6.2-sol` as recorded in the lead Cod
 
 Use one record per meaningful work item in future `docs/evidence/`. Include stage, issue/decision ID, engineer or reviewer, UTC or explicit local offset, SHA, exact environment and command when relevant, observed versus planned result, link to a redacted artifact, open limitations, and follow-up. Link a private local chat by title/ID internally. Export only reviewed excerpts for public use. Capture tool and model from metadata when present, record unknown otherwise. Separate application model configuration from the Codex model used for engineering. Do not copy credentials, student records, transcripts, private prompts or raw command dumps into public evidence.
 
+## Implementation evidence
+
+- [Sprint 01 front door](../FRONT_DOOR_EVIDENCE.md)
+- [Sprint 02 identity](../SPRINT_02_EVIDENCE.md) and [Sprint 02.2 acceptance](../IDENTITY_ACCEPTANCE_02_2.md)
+- [Sprint 03 personalized learning](../SPRINT_03_EVIDENCE.md)
+
 ## Genuine history and challenge eligibility
 
 The local history begins with an imported baseline `897dfeb`. `bff304f` adds the local Git workflow. `0f9ddfe` and `62f92ee` contain subsequent teaching and Studio implementation. Prior audit records show accessible Codex chats using `gpt-6.2-sol` and one also using `gpt-6.1-terra`. Those records support selected historical shell, editing, browser inspection, testing and troubleshooting evidence. They do not retroactively establish recent release success or challenge eligibility.
