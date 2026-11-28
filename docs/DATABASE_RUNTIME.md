@@ -15,3 +15,32 @@ Use the dedicated project with the already initialized private `lessa` schema. K
 Run schema changes once with a separately injected owner DSN and `LESSA_POSTGRES_MIGRATE=true`. Review every table and sequence added by a migration before extending runtime grants or RLS policies. Runtime role RLS permits its approved table operations. FastAPI remains responsible for per-learner ownership. Never grant the runtime policies to Data API roles.
 
 Keep the current direct connection and existing per-process psycopg pool of one to five connections. Before scaling, budget the total database connections across workers and migrations. Use the Supabase session pooler on IPv4-only hosts if required and test its certificate and role-specific username independently. Stateful WebSockets and the in-memory authorization limiters still need multi-instance coordination. No pooler mode was changed here. [Supabase TLS](https://supabase.com/docs/guides/platform/ssl-enforcement)
+
+## Staging acceptance
+
+Use a single approved HTTPS origin. Serve the Next.js export and Flutter bundle from
+that origin, and proxy /api and /ws to one FastAPI worker initially. Forward WebSocket
+upgrades over WSS and preserve the canonical host. Configure LESSA_AUTH_ORIGIN and
+LESSA_ALLOWED_ORIGINS to the exact HTTPS origin. Verify cookie flags, onboarding and
+private route redirects from an unauthenticated browser. Redact cookie headers, callback
+paths, and lesson query strings from ingress logs.
+
+Use a dedicated Supabase Auth project and private PostgreSQL schema for synthetic
+learners. Use the owner connection only in the migration step. Start the application
+with LESSA_POSTGRES_MIGRATE=false and LESSA_POSTGRES_REQUIRE_VERIFY_FULL=true. Use the
+project CA and database hostname as verified local files and configuration, then
+confirm that both a wrong CA and a wrong hostname fail. Run the existing gated
+Supabase test with the runtime DSN and encrypted session key. Confirm allowed reads and
+learner writes, then check lack of schema creation, catalog and migration writes,
+role administration, and browser Data API access. Run verification before inviting
+anyone. Keep migration and runtime credentials distinct and avoid using an owner
+credential as an application fallback.
+
+Start with the existing eight-hour browser session and process-local authentication
+rate limits. Size ingress and connection budgets using observed load on the single
+worker and the one-to-five PostgreSQL connection pool. Test socket cleanup, proxy
+timeouts, restart and logout before raising limits or adding workers. Keep the public
+preview provider-free and the managed app scripted. Delivered email, Google OAuth,
+verified runtime TLS, restricted runtime login and approved provider/privacy
+arrangements remain independent release checks. No staging resource was provisioned
+for this plan.
