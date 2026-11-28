@@ -22,7 +22,7 @@ class LessonSocket {
     required String mode,
     required String level,
     required String threadId,
-    required String token,
+    required String? token,
     required String interaction,
   }) async {
     await close();
@@ -39,7 +39,7 @@ class LessonSocket {
     );
     final channel = WebSocketChannel.connect(
       uri,
-      protocols: ['lessa.v1', 'session.$token'],
+      protocols: ['lessa.v1', if (token != null) 'session.$token'],
     );
     _channel = channel;
     var reported = false;

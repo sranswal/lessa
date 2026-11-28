@@ -2,6 +2,8 @@
 
 For the Lessa 2.0 public site, scripted preview, and local Flutter entry, see the [Front Door setup guide](docs/FRONT_DOOR.md).
 
+For individual accounts and the isolated identity fixture, see the [authentication guide](docs/AUTHENTICATION.md).
+
 **Lessa, where learning comes alive.**
 
 See [Product vision](PRODUCT_VISION.md) for the implemented platform, the

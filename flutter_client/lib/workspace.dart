@@ -90,12 +90,19 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
   void initState() {
     super.initState();
     api.restore();
-    _run(_load);
+    _run(() async {
+      await api.configureIdentity();
+      await _load();
+    });
   }
 
   Future<void> _load() async {
-    if (api.token == null) return;
+    if (api.token == null && !api.managed) return;
     final student = await api.me();
+    if (api.managed && (student['preferences'] as Json)['complete'] != true) {
+      api.openAccountPage('/onboarding/');
+      return;
+    }
     if (student['role'] == 'teacher') {
       final insights = await api.teacherInsights();
       if (!mounted) return;
@@ -116,6 +123,7 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
     final learning = data[2] as Json;
     if (!mounted) return;
     setState(() {
+      if (api.managed && _student == null) _page = 'Overview';
       _student = student;
       _catalog = catalog;
       _threads = threads;
@@ -134,9 +142,10 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
       if (!mounted) return;
       if (error is WorkspaceException &&
           error.status == 401 &&
-          api.token != null) {
+          (api.token != null || api.managed)) {
         api.forget();
         setState(() => _student = null);
+        if (api.managed) api.openAccountPage('/login/');
       } else {
         setState(() => _error = error.toString());
       }
@@ -249,7 +258,7 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
   @override
   Widget build(BuildContext context) {
     final student = _student;
-    if (student == null && api.token != null) {
+    if (student == null && (api.token != null || api.managed || _busy)) {
       return Scaffold(
         body: Center(
           child: Column(
@@ -456,6 +465,7 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
     final diagnostic = _learning?['diagnostic'];
     final recommendation = _learning?['recommendation'] as Json?;
     final needsDiagnostic = diagnostic != 'completed' || recommendation == null;
+    final mathAvailable = _catalog.any((subject) => subject['id'] == 'math');
     return _stack([
       _heading(
         'Welcome, $firstName',
@@ -475,9 +485,11 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
             children: [
               Expanded(
                 child: _stack([
-                  const Text(
-                    'Continue learning',
-                    style: TextStyle(
+                  Text(
+                    api.managed && next == null
+                        ? 'Start learning'
+                        : 'Continue learning',
+                    style: const TextStyle(
                       color: brandPurple,
                       fontWeight: FontWeight.w700,
                     ),
@@ -485,14 +497,18 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
                   Text(
                     next?['last_topic'] as String? ??
                         (needsDiagnostic
-                            ? 'Find your Mathematics starting point'
+                            ? (mathAvailable
+                                  ? 'Find your Mathematics starting point'
+                                  : 'Choose a subject to begin')
                             : recommendation['title'] as String),
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                   Text(
                     next == null
                         ? (needsDiagnostic
-                              ? 'Take a short diagnostic to see what to learn next.'
+                              ? (mathAvailable
+                                    ? 'Take a short diagnostic to see what to learn next.'
+                                    : 'Open a subject to ask your first question.')
                               : recommendation['reason'] as String)
                         : '${next['subject']} · Your conversation and board are saved.',
                   ),
@@ -506,7 +522,9 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
                           ? () => _run(() => _open(next['id'] as String))
                           : !needsDiagnostic
                           ? () => _run(() => _recommended(recommendation))
-                          : () => _run(() => _assessment('diagnostic')),
+                          : mathAvailable
+                          ? () => _run(() => _assessment('diagnostic'))
+                          : () => _navigate('Subjects'),
                       icon: const Icon(Icons.arrow_forward_rounded),
                       label: Text(
                         next != null
@@ -515,7 +533,9 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
                             ? 'Open recommended lesson'
                             : diagnostic == 'open'
                             ? 'Continue diagnostic'
-                            : 'Start diagnostic',
+                            : mathAvailable
+                            ? 'Start diagnostic'
+                            : 'View subjects',
                       ),
                     ),
                   ),
@@ -537,10 +557,11 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
       _title('Your subjects'),
       KeyedSubtree(key: _subjectsTarget, child: _subjectCards()),
       const SizedBox(height: 16),
-      _learningActions(),
-      _adaptive(),
+      if (mathAvailable) _learningActions(),
+      if (mathAvailable) _adaptive(),
       const SizedBox(height: 16),
       _title('Recent conversations'),
+      if (next == null) const Text('No saved conversations yet.'),
       Text(
         [
           activity['lessons_with_activity'],
@@ -582,7 +603,7 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
         .where((thread) => thread['preview'] != null)
         .firstOrNull;
     final topics = rows(subject['topics']);
-    final approvedVideo = teacher['video_mode'] == 'approved';
+    final approvedVideo = !api.managed && teacher['video_mode'] == 'approved';
     return _stack([
       Align(
         alignment: Alignment.centerLeft,
@@ -644,7 +665,11 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
                     }
                   }),
             icon: Icon(
-              approvedVideo ? Icons.videocam_outlined : Icons.mic_none,
+              approvedVideo
+                  ? Icons.videocam_outlined
+                  : api.managed
+                  ? Icons.chat_bubble_outline
+                  : Icons.mic_none,
             ),
             label: Text(
               approvedVideo
@@ -966,11 +991,12 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
     spacing: spaceSmall,
     runSpacing: spaceSmall,
     children: [
-      FilledButton.tonalIcon(
-        onPressed: _busy ? null : () => _newLesson('math', true),
-        icon: const Icon(Icons.mic_rounded),
-        label: const Text('Live diagnostic'),
-      ),
+      if (!api.managed)
+        FilledButton.tonalIcon(
+          onPressed: _busy ? null : () => _newLesson('math', true),
+          icon: const Icon(Icons.mic_rounded),
+          label: const Text('Live diagnostic'),
+        ),
       OutlinedButton.icon(
         onPressed: () => _navigate('Concept graph'),
         icon: const Icon(Icons.account_tree_outlined),
@@ -1177,7 +1203,16 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
           const SizedBox(height: 8),
           const Divider(),
           _title('Learning goal'),
-          const Text('Prepare for the Class 10 Mathematics board exam'),
+          Text(
+            (student['goal'] as String?)?.trim().isNotEmpty == true
+                ? student['goal'] as String
+                : 'No learning goal set yet.',
+          ),
+          if (api.managed)
+            OutlinedButton(
+              onPressed: () => api.openAccountPage('/settings/'),
+              child: const Text('Manage account and preferences'),
+            ),
           Wrap(
             spacing: 8,
             children: [
@@ -1240,6 +1275,10 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
 
   Future<void> _logout() => _run(() async {
     await api.signOut();
+    if (api.managed) {
+      api.openAccountPage('/login/');
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _student = _learning = _insights = null;

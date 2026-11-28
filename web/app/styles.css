@@ -93,3 +93,24 @@
 .account-status{display:grid;gap:.5rem;margin:1.15rem 0}.account-status>div{display:flex;justify-content:space-between;gap:.5rem;border-bottom:1px solid var(--line);padding:.25rem 0 .5rem;font-size:.9rem}.account-status dd{color:#6333af;font-weight:700;text-align:right}
 .policy{max-width:875px}.policy h2{font-size:1.55rem;margin:1.5rem 0 .4rem}.policy p{margin-bottom:.8rem;color:var(--muted)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.account-form{display:grid;gap:1rem;margin-block:1.25rem}
+.account-form label{display:grid;gap:.35rem;font-weight:650}
+.account-form label small,.account-form label span{color:var(--muted);font-weight:500}
+.account-form input:not([type="checkbox"]),.account-form select,.account-form textarea{
+  width:100%;padding:.7rem .85rem;min-height:44px;border:1px solid #a695ba;border-radius:.6rem;background:#fffefa;color:var(--ink)
+}
+.account-form textarea{min-height:6rem}
+.account-form .check{display:flex;align-items:flex-start;gap:.6rem;min-height:36px}
+.account-form input[type="checkbox"]{margin-top:.32rem;accent-color:var(--purple)}
+.account-form fieldset legend{font-weight:750;margin-bottom:.4rem}
+.account-form fieldset p{margin-bottom:.7rem}
+.account-form>.button,.account-form .button-row{justify-self:start}
+.account-actions{margin-block:1rem}
+.account-message{margin-block:1rem;padding:.75rem .9rem;background:#e8e0fa;border-radius:.6rem}
+.account-error{background:#ffe6eb;color:#7b1835!important}
+.onboarding-progress{margin-top:1rem;display:grid;gap:.35rem}
+.onboarding-progress progress{width:100%;accent-color:var(--purple)}
+.deletion{margin-top:1.3rem;border-top:1px solid var(--line);padding-top:.75rem}
+.deletion summary{font-weight:750;color:#822440}
+.danger{background:#822440;color:white}
+.entry button:disabled{opacity:.65}

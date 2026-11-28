@@ -84,6 +84,8 @@ async def close_avatar_sessions():
 @router.post('/threads/{thread_id}/avatar')
 async def start_avatar(thread_id: str, response: Response, revision: int | None = None,
                        student=Depends(current_student)):
+    if student.get('managed'):
+        raise HTTPException(404, 'Live teacher video is unavailable in the pilot.')
     with db() as conn:
         thread = owned_thread(conn, student['id'], thread_id)
         teacher = subject_teacher(conn, thread['subject_id'])

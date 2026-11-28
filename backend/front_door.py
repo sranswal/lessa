@@ -4,6 +4,7 @@ import os
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from cryptography.fernet import Fernet
 
 import dotenv
 import uvicorn
@@ -61,6 +62,10 @@ class FrontDoor:
 
 
 def main():
+    if sys.argv[1:] not in ([], ['--identity'], ['--identity-fixture']):
+        sys.exit('Use no argument for demo, --identity for isolated Supabase, or --identity-fixture for tests.')
+    fixture = '--identity-fixture' in sys.argv
+    managed = fixture or '--identity' in sys.argv
     site_index = ROOT / "web/out/index.html"
     flutter_index = ROOT / "flutter_client/build/web/index.html"
     if not site_index.is_file() or not flutter_index.is_file():
@@ -82,10 +87,25 @@ def main():
             "LESSA_TEACHER_STUDIO": "false",
             "LESSA_TEACHER_PASSWORD": "",
             "LESSA_DEMO_PASSWORD": "local-synthetic-only",
+            "LESSA_MANAGED_AUTH": str(managed).lower(),
+            "LESSA_AUTH_ORIGIN": ORIGIN,
+            "LESSA_IDENTITY_FIXTURE": str(fixture).lower(),
         })
+        if fixture:
+            os.environ.update({
+                'LESSA_SUPABASE_URL': 'http://127.0.0.1:54321',
+                'LESSA_SUPABASE_PUBLISHABLE_KEY': 'local-fixture',
+                'LESSA_SESSION_ENCRYPTION_KEY': Fernet.generate_key().decode(),
+                'LESSA_GOOGLE_AUTH': 'false',
+            })
         from app.main import app
+        if fixture:
+            sys.path.insert(0, str(Path(__file__).resolve().parent / 'tests'))
+            from identity_fixture import FixtureProvider, install
+            install(app, FixtureProvider())
 
-        uvicorn.run(FrontDoor(app), host="127.0.0.1", port=18765, ws_max_size=1048576, ws_max_queue=16)
+        uvicorn.run(FrontDoor(app), host="127.0.0.1", port=18765, ws_max_size=1048576,
+                    ws_max_queue=16, access_log=False)
 
 
 if __name__ == "__main__":

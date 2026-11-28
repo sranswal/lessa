@@ -18,6 +18,9 @@ external JSPromise<_BrowserResponse> _fetch(
   _RequestOptions options,
 );
 
+@JS('location.assign')
+external void _navigate(String path);
+
 extension type _RequestOptions._(JSObject _) implements JSObject {
   external factory _RequestOptions({
     String method,
@@ -48,6 +51,20 @@ class WorkspaceApi {
   final Uri _base;
   static const _sessionKey = 'lessa.demo.session.v1';
   String? token;
+  bool managed = false;
+
+  void openAccountPage(String path) => _navigate(path);
+
+  Future<void> configureIdentity() async {
+    // Older standalone API builds can still serve the seeded demo.
+    try {
+      final config = await _request('auth/configuration') as Json;
+      managed = config['managed'] == true;
+      if (managed) forget();
+    } on WorkspaceException catch (error) {
+      if (error.status != 404) rethrow;
+    }
+  }
 
   void restore() => token = _storage.getItem(_sessionKey);
 
@@ -137,7 +154,11 @@ class WorkspaceApi {
   }
 
   Future<void> signOut() async {
-    await _request('me/session', method: 'DELETE');
+    if (managed) {
+      await _request('auth/logout', method: 'POST');
+    } else {
+      await _request('me/session', method: 'DELETE');
+    }
     forget();
   }
 

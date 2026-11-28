@@ -31,12 +31,15 @@ from .workspace import ACTIVE_RUNS, LessonRun, db, initialize, owned_thread, pos
 backend_dir = Path(__file__).resolve().parents[1]
 config_path = backend_dir / '.env'
 load_dotenv(config_path if config_path.is_file() else backend_dir.parent / '.env')
+from . import identity
+
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger('lessa')
 
 @asynccontextmanager
 async def lifespan(app):
     try:
+        identity.validate_configuration()
         initialize()
         yield
     finally:
@@ -63,10 +66,23 @@ app.add_middleware(
 app.include_router(router)
 app.include_router(avatar_router)
 app.include_router(studio_router)
+app.include_router(identity.router)
+
+
+@app.middleware('http')
+async def managed_cache_policy(request, call_next):
+    response = await call_next(request)
+    if identity.managed() and request.url.path.startswith('/api/'):
+        response.headers['Cache-Control'] = 'no-store'
+        response.headers['Referrer-Policy'] = 'no-referrer'
+    return response
 
 
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, exc: RequestValidationError):
+    if request.url.path.startswith('/api/auth/'):
+        return JSONResponse({'detail': 'Check the entered values and try again.'}, status_code=422,
+                            headers={'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer'})
     if request.url.path == '/api/demo/sign-in':
         return JSONResponse({'detail': 'Enter an email address and password.'}, status_code=422)
     return await request_validation_exception_handler(request, exc)
@@ -663,15 +679,19 @@ async def serve_chat(ws, lock, teaching, run, is_demo):
 async def lesson_ws(ws: WebSocket, topic: str = 'Pythagorean theorem', mode: str = 'auto',
                     level: str | None = None, thread_id: str | None = None,
                     interaction: str = 'voice'):
-    if allowed_origins and ws.headers.get('origin') not in allowed_origins:
+    managed = identity.managed()
+    if ((managed and ws.headers.get('origin') != identity.origin())
+            or (allowed_origins and ws.headers.get('origin') not in allowed_origins)):
         await ws.close(code=1008)
         return
     protocols = ws.scope.get('subprotocols', [])
     thread = None
+    browser_session = ws.cookies.get(identity.COOKIE)
     if thread_id is not None:
         token = next((p.removeprefix('session.') for p in protocols if p.startswith('session.')), None)
-        student = student_for_token(token)
-        if student is None or 'lessa.v1' not in protocols:
+        student = await asyncio.to_thread(identity.session, browser_session) if managed else student_for_token(token)
+        if (student is None or 'lessa.v1' not in protocols
+                or managed and (not student['complete'] or student['role'] != 'student' or token)):
             await ws.close(code=1008)
             return
         try:
@@ -684,13 +704,13 @@ async def lesson_ws(ws: WebSocket, topic: str = 'Pythagorean theorem', mode: str
             return
         topic = thread['topic'] if mode == 'demo' or (mode == 'auto' and health()['demo_mode']) else thread['last_topic']
         level = level or thread['level']
-    elif allowed_origins or os.getenv('LESSA_ALLOW_LEGACY_WS', 'true').lower() != 'true':
+    elif managed or allowed_origins or os.getenv('LESSA_ALLOW_LEGACY_WS', 'true').lower() != 'true':
         await ws.close(code=1008)
         return
     await ws.accept(subprotocol='lessa.v1' if thread else None)
     lock = asyncio.Lock()
     topic = topic.strip()[:120] or 'Pythagorean theorem'
-    demo_only = health()['demo_mode']
+    demo_only = managed or health()['demo_mode']
     log.info('Lesson WebSocket opened')
     run = None
     try:
@@ -719,11 +739,15 @@ async def lesson_ws(ws: WebSocket, topic: str = 'Pythagorean theorem', mode: str
                 ACTIVE_RUNS[thread_id] = run.id
             if (interaction == 'chat' and (not is_demo or run.topic_id not in ('pythagoras', 'linear', 'forces'))
                     or is_demo and run and run.open_subject):
-                await serve_chat(ws, lock, teaching, run, is_demo)
+                lesson = serve_chat(ws, lock, teaching, run, is_demo)
             elif is_demo:
-                await serve_demo(ws, lock, teaching, run)
+                lesson = serve_demo(ws, lock, teaching, run)
             else:
-                await serve_gemini(ws, lock, teaching, run)
+                lesson = serve_gemini(ws, lock, teaching, run)
+            if managed:
+                await authorized_lesson(ws, lock, lesson, browser_session)
+            else:
+                await lesson
     except WebSocketDisconnect:
         return
     finally:
@@ -736,3 +760,28 @@ async def lesson_ws(ws: WebSocket, topic: str = 'Pythagorean theorem', mode: str
                 await send_safe(ws, lock, {'type': 'lesson_ended', 'session_id': run.id})
                 await ws.close()
         log.info('Lesson WebSocket closed')
+
+
+async def authorized_lesson(ws, lock, lesson, raw):
+    async def supervise():
+        while True:
+            await asyncio.sleep(2)
+            actor = await asyncio.to_thread(identity.session, raw)
+            if not actor or not actor['complete'] or actor['role'] != 'student':
+                return
+
+    teaching_task = asyncio.create_task(lesson)
+    guard = asyncio.create_task(supervise())
+    try:
+        done, _ = await asyncio.wait((teaching_task, guard), return_when=asyncio.FIRST_COMPLETED)
+        if teaching_task in done:
+            await teaching_task
+        else:
+            teaching_task.cancel()
+            await asyncio.gather(teaching_task, return_exceptions=True)
+            async with lock:
+                await ws.close(code=1008)
+    finally:
+        for task in (guard, teaching_task):
+            task.cancel()
+        await asyncio.gather(guard, teaching_task, return_exceptions=True)

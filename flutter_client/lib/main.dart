@@ -482,7 +482,7 @@ class _LessonPageState extends State<LessonPage>
         interaction: voice ? 'voice' : 'chat',
         level: _level.name,
         threadId: widget.thread['id'] as String,
-        token: widget.api.token!,
+        token: widget.api.token,
       );
       if (!await ready.future.timeout(const Duration(seconds: 20))) return;
       final canPlay = await preparePlayback;

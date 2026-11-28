@@ -4,3 +4,8 @@ Disallow: /api/
 Disallow: /ws/
 Disallow: /login/
 Disallow: /signup/
+Disallow: /recovery/
+Disallow: /verify/
+Disallow: /reset/
+Disallow: /onboarding/
+Disallow: /settings/

@@ -2,13 +2,17 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Preview, Transcript } from "../preview";
 import { Closing, Features, Subjects, Workflow } from "../sections";
+import { Account, type AccountPage } from "../account";
 
 const routes = {
   features: "Features", "how-it-works": "How it works", subjects: "Subjects",
   demo: "Try the classroom", login: "Log in", signup: "Start learning",
   privacy: "Privacy", terms: "Terms",
+  onboarding: "Set up your learning space", settings: "Your account", recovery: "Recover your account",
+  verify: "Verify your email", reset: "Choose a new password",
 };
 type Route = keyof typeof routes;
+const accountPages = new Set<string>(["login", "signup", "recovery", "verify", "reset", "onboarding", "settings"]);
 type Props = { params: Promise<{ route: string }> };
 const isRoute = (name: string): name is Route => Object.hasOwn(routes, name);
 
@@ -18,18 +22,15 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { route } = await params;
-  return isRoute(route) ? { title: routes[route], ...(route === "login" || route === "signup" ? { robots: { index: false } } : {}) } : {};
+  return isRoute(route) ? { title: routes[route], ...(accountPages.has(route) ? { robots: { index: false }, referrer: "no-referrer" } : {}) } : {};
 }
 
 export default async function PublicPage({ params }: Props) {
   const { route } = await params;
   if (!isRoute(route)) notFound();
-  if (route === "login" || route === "signup") {
-    return <section className="entry shell"><div className="entry-card"><p className="eyebrow">Lessa account</p><h1>{routes[route]}</h1>
-      <p>{route === "signup" ? "New learner accounts aren’t open yet. You can still explore a sample lesson." : "Personal account login is still in development. If you’ve been given a local demo account, open the learning app to sign in."}</p>
-      <dl className="account-status"><div><dt>Email {route === "signup" ? "registration and verification" : "login and password recovery"}</dt><dd>In development</dd></div><div><dt>Google sign-in</dt><dd>In development</dd></div></dl>
-      <div className="button-row"><a className="button primary" href="/app/">Open learning app</a><a className="button secondary" href="/demo/">Try the classroom</a></div>
-      <p className="entry-link">{route === "signup" ? <a href="/login/">Already have local demo access? Log in</a> : <a href="/signup/">About creating an account</a>}</p>
+  if (accountPages.has(route)) {
+    return <section className="entry shell"><div className="entry-card">
+      <p className="eyebrow">Lessa account</p><h1>{routes[route]}</h1><Account page={route as AccountPage} />
     </div></section>;
   }
   if (route === "privacy" || route === "terms") {

@@ -11,9 +11,10 @@ from dataclasses import asdict
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field, SecretStr
 from . import curriculum, learner
+from .identity_schema import migrate as migrate_identity
 from .question_generation import generate_or_fallback
 from .subject_teachers import TEACHERS, scope_topic, subject_teacher
 
@@ -143,6 +144,9 @@ def initialize(*, seed_accounts=True):
         conn.executescript(SCHEMA)
         learner.initialize_graph(conn)
         curriculum.initialize(conn)
+        if os.getenv('LESSA_MANAGED_AUTH') == 'true':
+            migrate_identity(conn)
+            seed_accounts = False
         for teacher in TEACHERS.values():
             conn.execute('INSERT OR IGNORE INTO subjects VALUES (?,?)', (teacher.subject_id, teacher.subject))
             conn.execute('INSERT OR IGNORE INTO topics VALUES (?,?,?)',
@@ -226,13 +230,20 @@ def bearer(authorization: str | None = Header(default=None)):
     return token
 
 
-def current_account(token: str = Depends(bearer)):
-    return account_or_error(token)
+def current_account(request: Request):
+    from .identity import check_origin, managed, require_session
+    if managed():
+        if request.method not in ('GET', 'HEAD', 'OPTIONS'):
+            check_origin(request)
+        return require_session(request, private=request.url.path == '/api/me')
+    return account_or_error(bearer(request.headers.get('authorization')))
 
 
-def current_student(token: str = Depends(bearer)):
-    student = student_for_token(token)
-    if student is None:
+def current_student(student=Depends(current_account)):
+    if student.get('managed'):
+        if student['role'] != 'student' or not student['complete']:
+            raise HTTPException(403, 'Complete student onboarding to continue.')
+    elif student['id'] != DEMO_ID:
         raise HTTPException(401, 'Your demo session has expired. Sign in again.')
     return student
 
@@ -454,7 +465,8 @@ async def targeted_practice(body: TargetedRequest | None = None, student=Depends
         target = next(c for c in concepts if c['id']==decision['concept_id'])
         fallback = learner.calibrated_question(conn, sid, target)
     # Provider I/O runs outside the database transaction.
-    question = await generate_or_fallback(fallback, target['description'])
+    question = ({**fallback, 'objective': target['description'], 'source': 'bank'}
+                if student.get('managed') else await generate_or_fallback(fallback, target['description']))
     assessment_id = str(uuid4())
     with db() as conn:
         conn.execute("""
@@ -521,6 +533,8 @@ def skip_assessment(assessment_id: str, student=Depends(current_student)):
 
 @router.post('/demo/sign-in')
 def sign_in(body: SignIn):
+    if os.getenv('LESSA_MANAGED_AUTH') == 'true':
+        raise HTTPException(404, 'Demo sign-in is unavailable in this environment.')
     password = body.password.get_secret_value()
     if len(password) > 256:
         raise HTTPException(401, 'Email or password is incorrect.')
@@ -565,8 +579,12 @@ def profile(conn, student_id):
 
 
 @router.get('/me')
-def me(student=Depends(current_account)):
+def me(response: Response, student=Depends(current_account)):
     with db() as conn:
+        if student.get('managed'):
+            from .identity import account_document, auth_response
+            auth_response(response)
+            return account_document(conn, student)
         return profile(conn, student['id'])
 
 
@@ -731,7 +749,7 @@ def get_thread(thread_id: str, student=Depends(current_student)):
         )
         return {**thread, 'teacher': subject_teacher(conn, thread['subject_id']).public(),
                 'messages': [dict(m) for m in messages],
-                'demo_mode': os.getenv('DEMO_MODE', 'true').lower() == 'true',
+                'demo_mode': bool(student.get('managed')) or os.getenv('DEMO_MODE', 'true').lower() == 'true',
                 'context': previous_context(conn, thread_id), 'runs': [dict(r) for r in runs],
                 'board': board_document(conn, thread_id),
                 'learner': (
