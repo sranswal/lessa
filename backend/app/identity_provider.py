@@ -3,6 +3,7 @@ import base64
 import hashlib
 import logging
 import os
+import time
 from functools import lru_cache
 from urllib.parse import urlencode, urlsplit
 
@@ -67,6 +68,9 @@ class Supabase:
     def recover(self, email):
         self.call('POST', '/recover', {'email': email})
 
+    def resend(self, email):
+        self.call('POST', '/resend', {'email': email, 'type': 'signup'})
+
     def verify_email(self, token_hash, purpose):
         return self.call('POST', '/verify', {'token_hash': token_hash, 'type': purpose})
 
@@ -84,7 +88,7 @@ class Supabase:
         keys = signing_keys(self.jwks_url)
         key = keys.get_signing_key_from_jwt(access)
         return jwt.decode(access, key.key, algorithms=['ES256', 'RS256'], issuer=self.issuer,
-                          audience='authenticated', options={'require': ['iss', 'aud', 'sub', 'exp']})
+                          audience='authenticated', leeway=5, options={'require': ['iss', 'aud', 'sub', 'exp']})
 
     def identity(self, tokens):
         try:
@@ -93,7 +97,9 @@ class Supabase:
             claims = self.verified_claims(access)
             subject = claims['sub']
             expires = claims['exp']
-            if type(expires) is not int or not isinstance(subject, str) or not 1 <= len(subject) <= 128:
+            # The small iat/nbf clock tolerance must not extend token expiry.
+            if (type(expires) is not int or expires <= int(time.time())
+                    or not isinstance(subject, str) or not 1 <= len(subject) <= 128):
                 raise ValueError()
         except jwt.PyJWKClientConnectionError:
             raise ProviderError(503) from None

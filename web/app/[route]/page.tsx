@@ -9,10 +9,11 @@ const routes = {
   demo: "Try the classroom", login: "Log in", signup: "Start learning",
   privacy: "Privacy", terms: "Terms",
   onboarding: "Set up your learning space", settings: "Your account", recovery: "Recover your account",
+  resend: "Resend confirmation",
   verify: "Verify your email", reset: "Choose a new password",
 };
 type Route = keyof typeof routes;
-const accountPages = new Set<string>(["login", "signup", "recovery", "verify", "reset", "onboarding", "settings"]);
+const accountPages = new Set<string>(["login", "signup", "recovery", "resend", "verify", "reset", "onboarding", "settings"]);
 type Props = { params: Promise<{ route: string }> };
 const isRoute = (name: string): name is Route => Object.hasOwn(routes, name);
 

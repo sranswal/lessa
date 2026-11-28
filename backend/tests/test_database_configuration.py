@@ -24,3 +24,9 @@ def test_postgres_rejects_insecure_remote_modes_before_connecting(mode):
 def test_loopback_tls_exception_cannot_use_remote_hostaddr():
     with pytest.raises(ValueError, match='TLS-enforcing'):
         Postgres('postgresql://localhost/db?sslmode=disable&hostaddr=192.0.2.1')
+
+
+def test_secure_runtime_requires_hostname_verification(monkeypatch):
+    monkeypatch.setenv('LESSA_POSTGRES_REQUIRE_VERIFY_FULL', 'true')
+    with pytest.raises(ValueError, match='sslmode=verify-full'):
+        Postgres('postgresql://server.example.invalid/db?sslmode=require')

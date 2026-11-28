@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 
-export type AccountPage = "login" | "signup" | "recovery" | "verify" | "reset" | "onboarding" | "settings";
+export type AccountPage = "login" | "signup" | "recovery" | "resend" | "verify" | "reset" | "onboarding" | "settings";
 type Config = { managed: boolean; google: boolean; fixture?: boolean };
 
 async function request(path: string, method = "GET", body?: object) {
@@ -186,16 +186,17 @@ export function Account({ page }: { page: AccountPage }) {
     </> : page === "verify" ? <>
       <p>Confirm the link to verify your address or continue password recovery.</p>
       {verification && <button className="button primary account-actions" disabled={busy} onClick={() => void run(async () => { const result = await request("verify", "POST", verification); navigate(result.next); })}>Continue with this link</button>}
+      <p className="entry-link"><a href="/resend/">Request another confirmation</a> · <a href="/recovery/">Request another recovery link</a></p>
     </> : <>
       {page === "signup" && <p>Create your individual workspace for the limited adult pilot.</p>}
       <form className="account-form" onSubmit={submit}>
         {page !== "reset" && <label>Email address<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>}
-        {page !== "recovery" && <label>{page === "reset" ? "New password" : "Password"}<input name="password" type="password" autoComplete={page === "login" ? "current-password" : "new-password"} minLength={page === "login" ? 1 : 10} maxLength={128} required /></label>}
+        {page !== "recovery" && page !== "resend" && <label>{page === "reset" ? "New password" : "Password"}<input name="password" type="password" autoComplete={page === "login" ? "current-password" : "new-password"} minLength={page === "login" ? 1 : 10} maxLength={128} required /></label>}
         {page === "signup" && <label className="check"><input name="adult" type="checkbox" required />I’m 18 or older and agree to the limited adult pilot terms.</label>}
-        <button className="button primary" disabled={busy}>{({ login: "Log in", signup: "Create account", recovery: "Send recovery link", reset: "Save new password" })[page]}</button>
+        <button className="button primary" disabled={busy}>{({ login: "Log in", signup: "Create account", recovery: "Send recovery link", resend: "Resend confirmation", reset: "Save new password" })[page]}</button>
       </form>
-      {page === "login" && <p className="entry-link"><a href="/recovery/">Forgot your password?</a> · <a href="/signup/">Create an account</a></p>}
-      {page === "signup" && <p className="entry-link"><a href="/login/">Already have an account? Log in</a></p>}
+      {page === "login" && <p className="entry-link"><a href="/recovery/">Forgot your password?</a> · <a href="/resend/">Resend confirmation</a> · <a href="/signup/">Create an account</a></p>}
+      {page === "signup" && <p className="entry-link"><a href="/login/">Already have an account? Log in</a> · <a href="/resend/">Resend confirmation</a></p>}
       {(page === "login" || page === "signup") && config.google && <button className="button secondary account-actions" disabled={busy} onClick={() => void run(async () => {
         const { next } = await request("google", "POST");
         window.location.assign(next);

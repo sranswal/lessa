@@ -1,5 +1,6 @@
 """Same-origin identity, sessions, profile and account lifecycle."""
 import json
+import logging
 import os
 import re
 import secrets
@@ -27,6 +28,9 @@ RECOVERY_SECONDS = 10 * 60
 SUBJECTS = ('math', 'physics', 'chemistry', 'programming')
 _limiter = defaultdict(deque)
 _limiter_lock = Lock()
+LIMITS = {'mail': 12, 'mail_account': 3, 'login': 20, 'login_account': 8,
+          'verify': 20, 'reset': 8, 'google': 12, 'callback': 20,
+          'delete': 6, 'delete_account': 3, 'refresh': 4, 'lesson_socket': 60}
 
 
 def managed():
@@ -55,6 +59,8 @@ def validate_configuration():
         raise RuntimeError('Configure DATABASE_URL or explicitly select loopback SQLite.')
     Supabase()
     cipher()
+    for action in LIMITS:
+        rate_limit(action)
 
 
 def cipher():
@@ -90,22 +96,41 @@ def browser_write(request: Request):
     check_origin(request)
 
 
-def admission(request, action):
-    key = (request.client.host if request.client else 'unknown', action)
-    cutoff = now() - 60
+def rate_limit(action):
+    setting = 'LESSA_AUTH_' + action.upper() + '_PER_MINUTE'
+    try:
+        limit = int(os.getenv(setting, str(LIMITS[action])))
+        if 1 <= limit <= 1000:
+            return limit
+    except ValueError:
+        pass
+    raise RuntimeError(f'{setting} must be an integer from 1 to 1000.')
+
+
+def consume(action, identifier):
+    key = (action, identifier)
+    timestamp = time.monotonic()
+    cutoff = timestamp - 60
+    limit = rate_limit(action)
     with _limiter_lock:
         if len(_limiter) >= 4096:
             for entry in list(_limiter):
                 if _limiter[entry][-1] <= cutoff:
                     del _limiter[entry]
             if key not in _limiter and len(_limiter) >= 4096:
-                raise HTTPException(429, 'Try again in a minute.')
+                raise HTTPException(429, 'Try again in a minute.', headers={'Retry-After': '60'})
         entries = _limiter[key]
         while entries and entries[0] <= cutoff:
             entries.popleft()
-        if len(entries) >= 12:
-            raise HTTPException(429, 'Try again in a minute.')
-        entries.append(now())
+        if len(entries) >= limit:
+            raise HTTPException(429, 'Try again in a minute.', headers={'Retry-After': '60'})
+        entries.append(timestamp)
+
+
+def admission(request, action, account=None):
+    consume(action, request.client.host if request.client else 'unknown')
+    if account is not None:
+        consume(action + '_account', digest(account))
 
 
 def provider_call(action, message):
@@ -245,6 +270,7 @@ def session(raw, *, purpose='app', refresh=False, private=False):
             if row is None:
                 return None
             if row['provider_expires'] <= now() + 30:
+                consume('refresh', digest(raw))
                 service = provider()
                 try:
                     previous = json.loads(cipher().decrypt(row['credentials'].encode()))
@@ -307,26 +333,28 @@ def configuration(response: Response):
 
 @router.post('/signup', status_code=202, dependencies=[Depends(browser_write)])
 def signup(body: Signup, request: Request, response: Response):
-    admission(request, 'signup')
+    admission(request, 'mail', body.email)
     password = body.password.get_secret_value()
     if len(password) < 10:
         raise HTTPException(422, 'Choose at least 10 characters.')
-    try:
-        provider().signup(body.email, password)
-    except ProviderError as error:
-        if error.status not in (400, 422):
-            provider_call(lambda: _raise(error), '')
+    request_email(lambda: provider().signup(body.email, password))
     auth_response(response)
     return {'message': 'If this address can register, check your email to verify it.'}
 
 
-def _raise(error):
-    raise error
+def request_email(send):
+    try:
+        send()
+    except ProviderError as error:
+        # Provider responses can vary with account existence or cooldown.
+        # Return the same acknowledgement for every syntactically valid request.
+        if error.status >= 500:
+            logging.getLogger('lessa').warning('Authentication mail request failed at provider (HTTP %s)', error.status)
 
 
 @router.post('/login', dependencies=[Depends(browser_write)])
 def login(body: Login, request: Request, response: Response):
-    admission(request, 'login')
+    admission(request, 'login', body.email)
     service = provider()
     tokens = provider_call(lambda: service.password(body.email, body.password.get_secret_value()),
                            'Email or password is incorrect, or email verification is incomplete.')
@@ -337,14 +365,18 @@ def login(body: Login, request: Request, response: Response):
 
 @router.post('/recover', status_code=202, dependencies=[Depends(browser_write)])
 def recover(body: Email, request: Request, response: Response):
-    admission(request, 'recover')
-    try:
-        provider().recover(body.email)
-    except ProviderError as error:
-        if error.status not in (400, 404, 422):
-            provider_call(lambda: _raise(error), '')
+    admission(request, 'mail', body.email)
+    request_email(lambda: provider().recover(body.email))
     auth_response(response)
     return {'message': 'If that address is eligible, we sent a password reset link.'}
+
+
+@router.post('/resend', status_code=202, dependencies=[Depends(browser_write)])
+def resend(body: Email, request: Request, response: Response):
+    admission(request, 'mail', body.email)
+    request_email(lambda: provider().resend(body.email))
+    auth_response(response)
+    return {'message': 'If confirmation is still needed, check your email for a new link.'}
 
 
 @router.post('/verify', dependencies=[Depends(browser_write)])
@@ -361,6 +393,7 @@ def verify(body: Verification, request: Request, response: Response):
 
 @router.post('/reset', dependencies=[Depends(browser_write)])
 def reset(body: NewPassword, request: Request, response: Response):
+    admission(request, 'reset')
     actor = require_session(request, private=True, purpose='recovery')
     with db() as connection:
         connection.execute('DELETE FROM identity_sessions WHERE student_id=?', (actor['id'],))
@@ -376,23 +409,27 @@ def google(request: Request, response: Response, purpose: Literal['login', 'dele
         raise HTTPException(404, 'Google sign-in is not configured.')
     admission(request, 'google')
     verifier = secrets.token_urlsafe(48)
-    flow = verifier
+    state = secrets.token_urlsafe(24)
+    flow = state + '.' + verifier
     if purpose == 'delete':
         require_session(request)
         flow += '.' + digest(request.cookies[COOKIE])
     cookie(auth_response(response), FLOW, flow, 300)
-    return {'next': provider().google_url(origin() + '/api/auth/callback', verifier)}
+    return {'next': provider().google_url(origin() + '/api/auth/callback/' + state, verifier)}
 
 
-@router.get('/callback')
-def callback(request: Request, code: str = ''):
+@router.get('/callback/{state}')
+def callback(request: Request, state: str, code: str = ''):
     require_managed()
     admission(request, 'callback')
     flow = request.cookies.get(FLOW, '')
-    verifier, _, session_digest = flow.partition('.')
+    expected, _, remainder = flow.partition('.')
+    verifier, _, session_digest = remainder.partition('.')
     target = '/login/?status=callback-failed'
     raw = None
-    if code and len(code) <= 256 and verifier and re.fullmatch(r'[A-Za-z0-9_-]{64}', verifier):
+    matched_state = bool(re.fullmatch(r'[A-Za-z0-9_-]{32}', state)
+                         and secrets.compare_digest(expected, state))
+    if matched_state and code and len(code) <= 256 and re.fullmatch(r'[A-Za-z0-9_-]{64}', verifier):
         service = provider()
         try:
             step_up_id = None
@@ -406,7 +443,9 @@ def callback(request: Request, code: str = ''):
             target = '/settings/' if step_up_id else '/app/'
         except HTTPException:
             pass
-    response = clear(auth_response(RedirectResponse(target, status_code=303)), FLOW)
+    response = auth_response(RedirectResponse(target, status_code=303))
+    if matched_state:
+        clear(response, FLOW)
     if raw:
         cookie(response, COOKIE, raw, ttl)
     return response
@@ -479,7 +518,7 @@ def revoke_account(uid, status):
 
 @router.post('/delete', status_code=202, dependencies=[Depends(browser_write)])
 def request_deletion(body: DeleteAccount, request: Request, actor=Depends(managed_account)):
-    admission(request, 'delete')
+    admission(request, 'delete', actor['id'])
     service = provider()
     if body.email != actor['email']:
         raise HTTPException(401, 'Confirm your current account credentials.')

@@ -36,6 +36,12 @@ async function register(page: Page, info: TestInfo, name: string, email: string,
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("status")).toContainText("check your email");
+  if (screenshots) {
+    await page.getByRole("link", { name: "Resend confirmation" }).click();
+    await page.getByLabel("Email address").fill(email);
+    await page.getByRole("button", { name: "Resend confirmation" }).click();
+    await expect(page.getByRole("status")).toContainText("check your email for a new link");
+  }
   await followMail(page, email);
   await expect(page).toHaveURL(/\/onboarding\/$/);
   await page.getByLabel("Display name").fill(name);

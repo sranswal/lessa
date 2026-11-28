@@ -684,6 +684,12 @@ async def lesson_ws(ws: WebSocket, topic: str = 'Pythagorean theorem', mode: str
             or (allowed_origins and ws.headers.get('origin') not in allowed_origins)):
         await ws.close(code=1008)
         return
+    if managed:
+        try:
+            identity.admission(ws, 'lesson_socket')
+        except HTTPException:
+            await ws.close(code=1008)
+            return
     protocols = ws.scope.get('subprotocols', [])
     thread = None
     browser_session = ws.cookies.get(identity.COOKIE)

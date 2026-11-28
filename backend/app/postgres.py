@@ -72,6 +72,8 @@ class Postgres:
             raise ValueError('LESSA_POSTGRES_SCHEMA must be lessa or begin with lessa_.')
         settings = conninfo_to_dict(url)
         sslmode = settings.get('sslmode', 'require')
+        if os.getenv('LESSA_POSTGRES_REQUIRE_VERIFY_FULL') == 'true' and sslmode != 'verify-full':
+            raise ValueError('The runtime requires sslmode=verify-full and a trusted PostgreSQL CA.')
         loopback = ('localhost', '127.0.0.1', '::1')
         is_local_without_tls = (sslmode == 'disable' and settings.get('host') in loopback
                                 and (not settings.get('hostaddr') or settings['hostaddr'] in loopback))

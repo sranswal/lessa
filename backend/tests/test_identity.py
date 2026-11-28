@@ -1,4 +1,5 @@
 import time
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from cryptography.fernet import Fernet
@@ -222,12 +223,87 @@ def test_google_pkce_step_up_is_bound_to_current_account(isolated, monkeypatch):
     assert kickoff.status_code == 200 and 'code_challenge=' in kickoff.json()['next']
     assert 'code_verifier' not in kickoff.json()['next']
     issued['wrong-account'] = other_credentials['email']
-    failed = a.get('/api/auth/callback?code=wrong-account', follow_redirects=False)
+    target = google_target(kickoff)
+    failed = a.get(target + '?code=wrong-account', follow_redirects=False)
     assert failed.headers['location'] == '/login/?status=callback-failed'
     assert a.get('/api/me').json()['id'] == one['id']
-    a.post('/api/auth/google?purpose=delete', headers=HEADERS)
+    kickoff = a.post('/api/auth/google?purpose=delete', headers=HEADERS)
     issued['right-account'] = credentials['email']
-    passed = a.get('/api/auth/callback?code=right-account', follow_redirects=False)
+    passed = a.get(google_target(kickoff) + '?code=right-account', follow_redirects=False)
     assert passed.headers['location'] == '/settings/'
     assert a.post('/api/auth/delete', headers=HEADERS, json=confirmation).status_code == 202
     assert b.get('/api/me').status_code == 200
+
+
+def google_target(kickoff):
+    redirect = parse_qs(urlsplit(kickoff.json()['next']).query)['redirect_to'][0]
+    return urlsplit(redirect).path
+
+
+def test_google_state_replay_role_and_subject_mapping(isolated, monkeypatch):
+    service, a, b = isolated
+    existing, _, _ = enroll(service, a, 'Existing')
+    service.signup('new@fixture.test', PASS)
+    external = service.users['new@fixture.test']
+    external.update(confirmed=True, email=service.users['existing@fixture.test']['email'])
+    monkeypatch.setenv('LESSA_GOOGLE_AUTH', 'true')
+    calls = []
+
+    def exchange(code, verifier):
+        calls.append((code, len(verifier)))
+        return service.issue(external, role='admin')
+
+    monkeypatch.setattr(service, 'exchange', exchange, raising=False)
+    target = google_target(b.post('/api/auth/google', headers=HEADERS))
+    fake = '/api/auth/callback/' + 'a' * 32
+    assert b.get(fake + '?code=wrong', follow_redirects=False).headers['location'].endswith('callback-failed')
+    assert b.get(target + '?code=correct', follow_redirects=False).headers['location'] == '/app/'
+    assert b.get(target + '?code=replay', follow_redirects=False).headers['location'].endswith('callback-failed')
+    profile = b.get('/api/me').json()
+    assert profile['role'] == 'student' and profile['id'] != existing['id']
+    again = google_target(b.post('/api/auth/google', headers=HEADERS))
+    assert b.get(again + '?code=again', follow_redirects=False).headers['location'] == '/app/'
+    assert b.get('/api/me').json()['id'] == profile['id']
+    assert calls == [('correct', 64), ('again', 64)]
+
+
+def test_resend_expiration_enumeration_and_mail_budget(isolated, monkeypatch):
+    service, a, _ = isolated
+    email = 'resend@fixture.test'
+    request = {'email': email}
+    assert a.post('/api/auth/signup', json={**request, 'password': PASS, 'adult': True}, headers=HEADERS).status_code == 202
+    old, _ = service.mail[email]
+    service.expired_mail.add(old)
+    expired = a.post('/api/auth/verify', json={'token_hash': old, 'purpose': 'email'}, headers=HEADERS)
+    invalid = a.post('/api/auth/verify', json={'token_hash': 'invalid-opaque-token', 'purpose': 'email'}, headers=HEADERS)
+    assert expired.status_code == invalid.status_code == 401
+    assert expired.json() == invalid.json()
+    sent = a.post('/api/auth/resend', json=request, headers=HEADERS)
+    unknown = a.post('/api/auth/resend', json={'email': 'missing@fixture.test'}, headers=HEADERS)
+    assert sent.status_code == unknown.status_code == 202 and sent.json() == unknown.json()
+    new, _ = service.mail[email]
+    assert new != old
+    assert a.post('/api/auth/verify', json={'token_hash': new, 'purpose': 'email'}, headers=HEADERS).status_code == 200
+    monkeypatch.setenv('LESSA_AUTH_MAIL_ACCOUNT_PER_MINUTE', '2')
+    a_limited = a.post('/api/auth/recover', json=request, headers=HEADERS)
+    assert a_limited.status_code == 429 and a_limited.headers['retry-after'] == '60'
+
+
+def test_configurable_login_refresh_and_socket_budgets(isolated, monkeypatch):
+    service, a, _ = isolated
+    actor, password, _ = enroll(service, a, 'LearnerA')
+    monkeypatch.setenv('LESSA_AUTH_LOGIN_ACCOUNT_PER_MINUTE', '1')
+    assert a.post('/api/auth/login', json=password, headers=HEADERS).status_code == 429
+    monkeypatch.setenv('LESSA_AUTH_LESSON_SOCKET_PER_MINUTE', '1')
+    thread = classroom(a, 'Socket budget')
+    with connect(a, thread) as socket:
+        assert socket.receive_json()['type'] == 'connected'
+    with pytest.raises(WebSocketDisconnect):
+        with connect(a, thread):
+            pass
+    monkeypatch.setenv('LESSA_AUTH_REFRESH_PER_MINUTE', '1')
+    for expected in (200, 429):
+        with db() as connection:
+            connection.execute('UPDATE identity_sessions SET provider_expires=? WHERE student_id=?',
+                               (identity.now() - 1, actor['id']))
+        assert a.get('/api/me').status_code == expected

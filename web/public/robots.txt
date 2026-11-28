@@ -5,6 +5,7 @@ Disallow: /ws/
 Disallow: /login/
 Disallow: /signup/
 Disallow: /recovery/
+Disallow: /resend/
 Disallow: /verify/
 Disallow: /reset/
 Disallow: /onboarding/

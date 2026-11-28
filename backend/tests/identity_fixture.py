@@ -26,6 +26,7 @@ class FixtureProvider(Supabase):
         self.refreshes = 0
         self.lifetime = 3600
         self.fail_delete = False
+        self.expired_mail = set()
 
     def verified_claims(self, access):
         return jwt.decode(access, self.secret, algorithms=['HS256'], issuer=self.issuer,
@@ -74,7 +75,13 @@ class FixtureProvider(Supabase):
         if email in self.users:
             self.mail[email] = (secrets.token_urlsafe(24), 'recovery')
 
+    def resend(self, email):
+        if email in self.users and not self.users[email]['confirmed']:
+            self.mail[email] = (secrets.token_urlsafe(24), 'email')
+
     def verify_email(self, token_hash, purpose):
+        if token_hash in self.expired_mail:
+            raise ProviderError(410)
         email = next((key for key, entry in self.mail.items() if entry == (token_hash, purpose)), None)
         if not email:
             raise ProviderError(401)

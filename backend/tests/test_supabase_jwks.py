@@ -39,5 +39,15 @@ def test_jwks_rotation_requires_valid_project_signature(monkeypatch):
         forged = jwt.encode(claims, keys[0], algorithm='ES256', headers={'kid': '1'})
         with pytest.raises(ProviderError):
             service.identity({'access_token': forged, 'refresh_token': 'fixture'})
+        issued = int(time.time())
+        for changes, accepted in (({'iat': issued + 2}, True), ({'nbf': issued + 20}, False),
+                                  ({'exp': issued - 1}, False)):
+            token = jwt.encode({**claims, **changes}, keys[1], algorithm='ES256', headers={'kid': '1'})
+            credentials = {'access_token': token, 'refresh_token': 'fixture'}
+            if accepted:
+                assert service.identity(credentials)[0] == claims['sub']
+            else:
+                with pytest.raises(ProviderError):
+                    service.identity(credentials)
     finally:
         signing_keys.cache_clear()
