@@ -89,7 +89,11 @@ test("the lesson transcript and account entry work without JavaScript", async ({
   try {
     await page.goto("http://127.0.0.1:18765/demo/");
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+    const skip = page.getByRole("link", { name: "Skip to content" });
+    await expect(skip).toBeFocused();
+    await expect(skip).toHaveCSS("outline-style", "solid");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("main")).toBeFocused();
     const transcript = page.getByText("Read the sample lesson", { exact: true });
     await transcript.focus();
     await page.keyboard.press("Enter");

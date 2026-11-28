@@ -157,8 +157,16 @@ def test_lifecycle_refresh_expiration_recovery_disable_and_deletion(isolated):
         else:
             pytest.fail('Revoked lesson socket did not close.')
     assert a.post('/api/auth/login', json=credentials, headers=HEADERS).status_code == 200
-    with db() as connection:
-        connection.execute('UPDATE identity_sessions SET expires_at=? WHERE student_id=?', (identity.now() - 1, one['id']))
+    with connect(a, thread) as socket:
+        assert socket.receive_json()['type'] == 'connected'
+        with db() as connection:
+            connection.execute('UPDATE identity_sessions SET expires_at=? WHERE student_id=?',
+                               (identity.now() - 1, one['id']))
+        while True:
+            event = socket.receive()
+            if event['type'] == 'websocket.close':
+                assert event['code'] == 1008
+                break
     assert a.get('/api/me').status_code == 401
     assert a.post('/api/auth/recover', headers=HEADERS, json={'email': credentials['email']}).status_code == 202
     token, purpose = service.mail[credentials['email']]
@@ -298,6 +306,9 @@ def test_configurable_login_refresh_and_socket_budgets(isolated, monkeypatch):
     thread = classroom(a, 'Socket budget')
     with connect(a, thread) as socket:
         assert socket.receive_json()['type'] == 'connected'
+        socket.send_json({'type': 'end_lesson'})
+        while socket.receive_json()['type'] != 'lesson_ended':
+            pass
     with pytest.raises(WebSocketDisconnect):
         with connect(a, thread):
             pass
@@ -307,3 +318,26 @@ def test_configurable_login_refresh_and_socket_budgets(isolated, monkeypatch):
             connection.execute('UPDATE identity_sessions SET provider_expires=? WHERE student_id=?',
                                (identity.now() - 1, actor['id']))
         assert a.get('/api/me').status_code == expected
+
+
+
+def test_https_cookies_and_origin_are_required(isolated, monkeypatch):
+    service, _, _ = isolated
+    origin = 'https://127.0.0.1:18765'
+    monkeypatch.setenv('LESSA_AUTH_ORIGIN', origin)
+    with TestClient(app, base_url=origin) as client:
+        email = 'secure-cookie@fixture.test'
+        credentials = {'email': email, 'password': PASS}
+        signup = client.post('/api/auth/signup', json={**credentials, 'adult': True},
+                             headers={'Origin': origin})
+        assert signup.status_code == 202
+        token, purpose = service.mail[email]
+        verification = client.post('/api/auth/verify', headers={'Origin': origin},
+                                   json={'token_hash': token, 'purpose': purpose})
+        assert verification.status_code == 200
+        cookie = verification.headers['set-cookie'].lower()
+        assert all(flag in cookie for flag in ('secure', 'httponly', 'samesite=lax', 'path=/'))
+        assert client.post('/api/auth/logout', headers={'Origin': 'https://other.fixture.test'}).status_code == 403
+        assert client.get('/api/me').status_code == 200
+        assert client.post('/api/auth/logout', headers={'Origin': origin}).status_code == 204
+        assert client.get('/api/me').status_code == 401

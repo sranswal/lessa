@@ -59,3 +59,13 @@ Application sessions last up to eight hours, recovery sessions ten minutes, and 
 ### Lessa application rate limits
 
 Configure `LESSA_AUTH_<BUCKET>_PER_MINUTE` with an integer in 1–1000. Defaults are MAIL 12/IP and MAIL_ACCOUNT 3/recipient (shared by signup, recovery and resend), LOGIN 20/IP and LOGIN_ACCOUNT 8/address, VERIFY 20/IP, RESET 8/IP, GOOGLE 12/IP, CALLBACK 20/IP, DELETE 6/IP and DELETE_ACCOUNT 3/learner, REFRESH 4/session, and LESSON_SOCKET 60/IP. Rejected HTTP attempts return 429 and a 60-second Retry-After. A throttled socket is denied before database access. The local limits supplement provider limits. Use a trusted ingress address configuration and shared rate controls before multi-instance launch.
+
+## Sprint 05 acceptance boundary
+
+A read-only check of the approved development Auth settings showed the email
+provider enabled, auto-confirm disabled, and Google disabled. Supabase-generated
+test links and the deterministic provider fixture exercise the application
+callbacks. They provide no evidence of SMTP delivery or Google consent.
+Use the checklist above when an approved sender and inboxes or an approved OAuth
+client and test user are available. Do not copy mail payloads, callback links,
+provider keys or cookies into evidence.

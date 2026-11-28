@@ -1,3 +1,8 @@
+import os
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
@@ -217,3 +222,51 @@ def test_password_rotation_preserves_threads_and_revokes_token(database, monkeyp
             'email': 'ananya.sharma@lessa.demo', 'password': 'rotated-test-password',
         })
         assert client.get('/api/threads', headers=headers(response.json()['token'])).json()[0]['id'] == thread['id']
+
+
+
+def test_process_restart_during_committed_whiteboard_delivery(database):
+    with TestClient(app) as client:
+        token = sign_in(client)
+        thread = client.post('/api/threads', headers=headers(token),
+                             json={'topic_id': 'pythagoras'}).json()['id']
+    # The child uses this test's disposable database. Stop it after sending the
+    # first board frame, before the scripted response can finish streaming.
+    child = '''
+import os
+from fastapi.testclient import TestClient
+from app import main
+
+send = main.send_safe
+
+async def crash_after_first_board(socket, lock, payload):
+    await send(socket, lock, payload)
+    if payload.get('type') == 'whiteboard':
+        os._exit(73)
+
+main.send_safe = crash_after_first_board
+thread = os.environ['LESSA_CRASH_THREAD']
+token = os.environ['LESSA_CRASH_TOKEN']
+with TestClient(main.app) as client:
+    with client.websocket_connect('/ws/lesson?mode=demo&thread_id=' + thread,
+                                  subprotocols=['lessa.v1', 'session.' + token]) as socket:
+        assert socket.receive_json()['type'] == 'connected'
+        socket.send_json({'type': 'user_text', 'text': 'Explain the Pythagorean theorem'})
+        while socket.receive_json()['type'] != 'turn_complete':
+            pass
+'''
+    environment = dict(os.environ, LESSA_CRASH_THREAD=thread, LESSA_CRASH_TOKEN=token,
+                       PYTHON_DOTENV_DISABLED='1')
+    result = subprocess.run([sys.executable, '-c', child], env=environment, timeout=20,
+                            cwd=Path(__file__).resolve().parents[1], capture_output=True)
+    assert result.returncode == 73
+    with TestClient(app) as client:
+        restored = client.get(f'/api/threads/{thread}', headers=headers(token)).json()
+        assert any(event['action'] == 'triangle' for event in restored['board']['events'])
+        assert restored['messages'][0]['text'] == 'Explain the Pythagorean theorem'
+        with lesson(client, thread, token) as socket:
+            event = socket.receive_json()
+            assert event['type'] == 'connected' and event['board'] == restored['board']
+            socket.send_json({'type': 'end_lesson'})
+            while socket.receive_json()['type'] != 'lesson_ended':
+                pass

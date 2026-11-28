@@ -44,3 +44,24 @@ preview provider-free and the managed app scripted. Delivered email, Google OAut
 verified runtime TLS, restricted runtime login and approved provider/privacy
 arrangements remain independent release checks. No staging resource was provisioned
 for this plan.
+
+## Sprint 05 proposed hosted change
+
+For approval, review the complete statements in [runtime_role.sql](../backend/runtime_role.sql).
+The proposal creates one capability-limited NOLOGIN role, grants usage only on the
+application schema, then grants catalog and migration-marker SELECT, narrowly scoped
+learner-table reads and writes, and USAGE on five application identity sequences.
+It installs policies for that role alone. The operator would set a random password
+through the secret workflow, enable LOGIN, and bind it to the pilot secret store.
+It does not change table ownership or grants to existing roles. Sprint 05 exercised
+these exact statements in disposable PostgreSQL with a separately authenticated login.
+No hosted role or grant was changed.
+
+In the approved Supabase project, go to **Database → Settings → SSL Configuration →
+Download Certificate**. Store that public CA bundle at a read-only absolute path in
+the worker, outside Git. Copy the exact direct host from **Connect** into the DSN.
+Use `sslmode=verify-full sslrootcert=/absolute/path/to/downloaded-ca.crt`.
+Run a read-only connection with the real hostname first, then verify that an unrelated
+CA and an intentionally mismatched hostname fail. An IPv4-only host can be evaluated
+with the **Session pooler** URL at port 5432 and its project-qualified username.
+Preserve both certificate checks with its own dashboard-supplied hostname.

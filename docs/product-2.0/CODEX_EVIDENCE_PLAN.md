@@ -25,6 +25,7 @@ Use one record per meaningful work item in future `docs/evidence/`. Include stag
 - [Sprint 02 identity](../SPRINT_02_EVIDENCE.md) and [Sprint 02.2 acceptance](../IDENTITY_ACCEPTANCE_02_2.md)
 - [Sprint 03 personalized learning](../SPRINT_03_EVIDENCE.md)
 - [Sprint 04 learning continuity and pilot readiness](../SPRINT_04_EVIDENCE.md)
+- [Sprint 05 controlled pilot and release engineering](../SPRINT_05_EVIDENCE.md)
 
 ## Genuine history and challenge eligibility
 

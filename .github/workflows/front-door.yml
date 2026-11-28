@@ -25,22 +25,16 @@ jobs:
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: "24"
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.12"
-      - name: Check tracked files for common credential formats
-        shell: bash
-        run: |
-          if git grep -IlE -e '-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY-----' -e 'AIza[0-9A-Za-z_-]{35}' -e 'sb_secret_[A-Za-z0-9_-]{20,}' -e 'gh[pousr]_[A-Za-z0-9]{30,}' -- .; then
-            echo 'Credential-like content detected in the listed files.'
-            exit 1
-          else
-            status=$?
-            test "$status" -eq 1
-          fi
+      - name: Scan tracked files and reachable Git history
+        run: python scripts/scan_release_history.py --history
       - name: Install locked web dependencies and Chromium
         working-directory: web
         run: |
@@ -60,10 +54,25 @@ jobs:
           python -m pip install -r requirements.txt
           python -m pip check
           LESSA_DB_PATH="$RUNNER_TEMP/lessa-tests.sqlite3" python -m pytest -q
-      - name: Verify migrations and transactions against local PostgreSQL
+      - name: Enable TLS for the disposable PostgreSQL service
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          python scripts/create_test_postgres_tls.py "$RUNNER_TEMP/lessa-test-tls"
+          docker cp "$RUNNER_TEMP/lessa-test-tls/server.crt" "$POSTGRES_CONTAINER:/tmp/lessa-server.crt"
+          docker cp "$RUNNER_TEMP/lessa-test-tls/server.key" "$POSTGRES_CONTAINER:/tmp/lessa-server.key"
+          docker exec "$POSTGRES_CONTAINER" chown postgres:postgres /tmp/lessa-server.key /tmp/lessa-server.crt
+          docker exec "$POSTGRES_CONTAINER" chmod 600 /tmp/lessa-server.key
+          docker exec "$POSTGRES_CONTAINER" psql -U postgres -d lessa_test -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET ssl_cert_file='/tmp/lessa-server.crt'"
+          docker exec "$POSTGRES_CONTAINER" psql -U postgres -d lessa_test -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET ssl_key_file='/tmp/lessa-server.key'"
+          docker exec "$POSTGRES_CONTAINER" psql -U postgres -d lessa_test -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET ssl=on"
+          docker exec -u postgres "$POSTGRES_CONTAINER" sh -c 'pg_ctl -D "$PGDATA" reload'
+      - name: Verify migrations, runtime identity and TLS against local PostgreSQL
         working-directory: backend
         env:
           LESSA_RUN_LOCAL_POSTGRES: "true"
+          LESSA_TEST_POSTGRES_CA: ${{ runner.temp }}/lessa-test-tls/ca.crt
+          LESSA_TEST_POSTGRES_WRONG_CA: ${{ runner.temp }}/lessa-test-tls/wrong-ca.crt
           DATABASE_URL: "host=127.0.0.1 port=5432 dbname=lessa_test user=postgres password=local-ci-fixture sslmode=disable"
         run: python -m pytest -q tests/test_local_postgres.py
       - name: Install Flutter
@@ -78,7 +87,7 @@ jobs:
           flutter pub get --enforce-lockfile
           flutter analyze --no-pub
           flutter test --no-pub --platform chrome
-          flutter build web --no-pub --base-href /app/ --no-web-resources-cdn --dart-define=LESSA_WS_URL=ws://127.0.0.1:18765/ws/lesson
+          flutter build web --no-pub --base-href /app/ --no-web-resources-cdn --dart-define=LESSA_WS_URL=same-origin
       - name: Build the static export and type-check
         working-directory: web
         run: |
@@ -104,3 +113,10 @@ jobs:
             exit 1
           fi
           LESSA_TEST_IDENTITY=true npm --prefix web test -- identity.spec.ts
+      - name: Package the tested pilot release
+        run: python scripts/package_pilot.py "${RUNNER_TEMP}/lessa-pilot.zip"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: lessa-pilot-${{ github.sha }}
+          path: ${{ runner.temp }}/lessa-pilot.zip*
+          if-no-files-found: error

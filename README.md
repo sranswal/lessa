@@ -201,3 +201,12 @@ flutter build web
 
 On Windows the full Flutter test command compiles the native SoLoud dependency and requires Visual Studio's Desktop development with C++ workload. Board and teaching-state tests can also run in a Flutter-only harness using `lib/whiteboard.dart`, `lib/board_drawing.dart`, `lib/teaching_state.dart`, and `test/*_test.dart`. See [SPRINT.md](SPRINT.md) for verification status.
 
+
+## Controlled pilot candidate
+
+Use the [Front Door guide](docs/FRONT_DOOR.md) for an isolated local rehearsal.
+The [deployment guide](DEPLOYMENT.md) describes the same-origin release bundle,
+strict pilot worker, archive checksum and approved HTTPS ingress. Run deterministic
+backend checks from backend with `python -m pytest -q`. Use the documented
+fixture modes to run browser tests without a real inbox or paid teaching provider.
+Release and provider acceptance status is recorded in [Sprint 05 evidence](docs/SPRINT_05_EVIDENCE.md).

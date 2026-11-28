@@ -18,10 +18,24 @@ import 'presentation_timeline.dart';
 import 'workspace.dart';
 import 'workspace_api.dart';
 
-const serverUrl = String.fromEnvironment(
+const _configuredServerUrl = String.fromEnvironment(
   'LESSA_WS_URL',
   defaultValue: 'ws://127.0.0.1:8765/ws/lesson',
 );
+
+@JS('location.origin')
+external String get _browserOrigin;
+
+String get serverUrl {
+  if (_configuredServerUrl != 'same-origin') return _configuredServerUrl;
+  final origin = Uri.parse(_browserOrigin);
+  return origin
+      .replace(
+        scheme: origin.scheme == 'https' ? 'wss' : 'ws',
+        path: '/ws/lesson',
+      )
+      .toString();
+}
 
 @JS('navigator.mediaDevices')
 external _MediaDevices? get _browserMediaDevices;

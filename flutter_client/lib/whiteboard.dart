@@ -183,15 +183,23 @@ class Whiteboard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(18, 12, 18, 10),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
               child: Row(
                 spacing: 8,
                 children: [
-                  Icon(Icons.draw_outlined, size: 18, color: Color(0xffbbaeff)),
-                  Text(
-                    'Whiteboard',
-                    style: TextStyle(color: Color(0xffe1e5ed)),
+                  const Icon(
+                    Icons.draw_outlined,
+                    size: 18,
+                    color: Color(0xffbbaeff),
+                  ),
+                  Semantics(
+                    container: true,
+                    header: true,
+                    child: const Text(
+                      'Whiteboard',
+                      style: TextStyle(color: Color(0xffe1e5ed)),
+                    ),
                   ),
                 ],
               ),
@@ -315,6 +323,7 @@ class Whiteboard extends StatelessWidget {
           child: Center(
             child: Text(
               item.text,
+              semanticsLabel: 'Equation. ${item.text}',
               style: const TextStyle(
                 fontSize: 22,
                 color: Color(0xffd9ceff),

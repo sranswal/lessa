@@ -42,3 +42,37 @@ The legacy [SQLite snapshot importer](backend/app/migrate_sqlite.py) targets an 
 ## Staging gates
 
 Use a single HTTPS origin for static pages, Flutter under /app/, FastAPI under /api/ and WebSockets under /ws/. Restrict trusted proxy handling and origins, redact auth headers, cookies and callback query strings, and keep one worker until active lesson and deletion coordination is durable. Verify sustained WSS, rollback, backup/deletion replay, application quotas, and a project certificate. Apply the [identity setup](docs/AUTHENTICATION.md) and [user privacy gates](docs/product-2.0/SECURITY_AND_PRIVACY_PLAN.md) before enabling account or audience access. No production deployment or infrastructure provisioning is authorized by this guide.
+
+## Sprint 05 candidate
+
+The staged worker uses the same static routing as the local preview. Serve
+the [ingress template](deploy/nginx-pilot.conf) from an approved HTTPS host.
+The worker binds to loopback on port 18765 and trusts forwarded addresses
+only from loopback. Configure and run nginx syntax and WSS checks on the
+selected host. Keep the worker private, strip client-supplied forwarded
+headers and keep request paths and cookies out of access logs. The included
+limits are initial pilot defaults. Validate them against approved traffic and
+monitor retry behavior. Keep one worker for in-memory lesson and rate accounting.
+
+From the candidate commit, build the locked website and Flutter bundles with the
+[Front Door instructions](docs/FRONT_DOOR.md). For the release build replace the
+Flutter WebSocket define with `--dart-define=LESSA_WS_URL=same-origin`.
+Run `python scripts/package_pilot.py <output-dir>/lessa-pilot.zip` from a clean
+tracked worktree. The archive contains the built frontends, committed runtime
+sources, runtime role SQL and a per-file manifest bound to the Git SHA. Verify
+the companion SHA-256 before unpacking. Create a Python environment, install
+`backend/requirements.txt`, inject only the approved staging environment
+variables, then start `python -m pilot` from the extracted backend directory.
+The archive does not include installed dependencies or deployment secrets.
+
+Before starting, set LESSA_AUTH_ORIGIN to the exact HTTPS origin and configure
+the dedicated SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY and
+LESSA_SESSION_ENCRYPTION_KEY through the backend secret store. The pilot worker
+requires the separate `lessa_runtime` DSN with a database hostname, verify-full,
+and an absolute CA filename. It binds the Host and browser origin, disables
+migrations, and refuses teaching-provider keys and SQLite. Stage and inspect
+logs with synthetic accounts. Confirm health, static refresh, wrong Host
+denial, Secure HttpOnly cookies, cross-origin write denial, authenticated
+WSS and a graceful shutdown before enabling account entry. Roll back by
+restoring the previous verified archive and worker configuration. Review database
+compatibility separately before any schema migration.

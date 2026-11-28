@@ -133,8 +133,13 @@ def db():
 
 def initialize(*, seed_accounts=True):
     postgres = bool(postgres_url())
+    runtime_role = os.getenv('LESSA_POSTGRES_RUNTIME_ROLE')
+    if runtime_role and (not postgres or os.getenv('LESSA_POSTGRES_MIGRATE') != 'false'):
+        raise RuntimeError('A restricted PostgreSQL runtime requires migrations to be explicitly disabled.')
     if postgres and os.getenv('LESSA_POSTGRES_MIGRATE', 'true') == 'false':
         with db() as conn:
+            if runtime_role:
+                conn.check_runtime_role(runtime_role)
             conn.check_private_schema(managed=os.getenv('LESSA_MANAGED_AUTH') == 'true')
         return
     if not postgres:

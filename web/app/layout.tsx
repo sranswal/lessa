@@ -19,7 +19,7 @@ export default function Layout({ children }: Readonly<{ children: React.ReactNod
       <div className="header-actions"><a href="/login/">Log in</a><a className="button primary small" href="/signup/">Start learning</a></div>
       <details className="mobile-nav"><summary>Menu</summary><nav aria-label="Product mobile">{navigation.map(([path, label]) => <a key={path} href={path}>{label}</a>)}<a href="/login/">Log in</a><a href="/signup/">Start learning</a></nav></details>
     </div></header>
-    <main id="content">{children}</main>
+    <main id="content" tabIndex={-1}>{children}</main>
     <footer className="site-footer"><div className="shell footer-row">
       <div><a className="footer-name" href="/">lessa.</a><p>Where learning comes alive.</p></div>
       <nav aria-label="Footer">{navigation.map(([path, label]) => <a key={path} href={path}>{label}</a>)}<a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/login/">Log in</a></nav>

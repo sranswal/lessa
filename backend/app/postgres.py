@@ -1,6 +1,7 @@
 """PostgreSQL storage for the shared workspace queries."""
 import os
 import re
+from pathlib import Path
 from threading import Lock
 
 import psycopg
@@ -65,6 +66,18 @@ def close_pool():
             _pool = _pool_url = None
 
 
+def validate_verified_tls(url):
+    try:
+        settings = conninfo_to_dict(url)
+    except psycopg.Error:
+        raise ValueError('PostgreSQL runtime DSN could not be parsed.') from None
+    root = settings.get('sslrootcert', '')
+    if settings.get('sslmode') != 'verify-full' or not settings.get('host'):
+        raise ValueError('The runtime requires sslmode=verify-full and a database hostname.')
+    if not root or not Path(root).is_absolute() or not Path(root).is_file():
+        raise ValueError('The runtime requires sslrootcert pointing to an absolute, readable project CA file.')
+
+
 class Postgres:
     def __init__(self, url, *, pooled=False):
         self.schema = os.getenv('LESSA_POSTGRES_SCHEMA', SCHEMA_NAME)
@@ -72,8 +85,8 @@ class Postgres:
             raise ValueError('LESSA_POSTGRES_SCHEMA must be lessa or begin with lessa_.')
         settings = conninfo_to_dict(url)
         sslmode = settings.get('sslmode', 'require')
-        if os.getenv('LESSA_POSTGRES_REQUIRE_VERIFY_FULL') == 'true' and sslmode != 'verify-full':
-            raise ValueError('The runtime requires sslmode=verify-full and a trusted PostgreSQL CA.')
+        if os.getenv('LESSA_POSTGRES_REQUIRE_VERIFY_FULL') == 'true':
+            validate_verified_tls(url)
         loopback = ('localhost', '127.0.0.1', '::1')
         is_local_without_tls = (sslmode == 'disable' and settings.get('host') in loopback
                                 and (not settings.get('hostaddr') or settings['hostaddr'] in loopback))
@@ -135,6 +148,20 @@ class Postgres:
         for table in tables:
             self.connection.execute(sql.SQL('ALTER TABLE {}.{} ENABLE ROW LEVEL SECURITY').format(
                 schema, sql.Identifier(table[0])))
+
+    def check_runtime_role(self, expected_role):
+        result = self.connection.execute('''
+            SELECT current_user = %s AS expected_identity,
+                rolcanlogin AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolbypassrls OR rolreplication)
+                    AS restricted,
+                NOT has_schema_privilege(current_user, %s, 'CREATE') AS cannot_create,
+                NOT pg_has_role(current_user, nspowner, 'MEMBER') AS separate_owner,
+                NOT EXISTS (SELECT 1 FROM pg_auth_members WHERE member = r.oid) AS has_no_memberships
+            FROM pg_roles r CROSS JOIN pg_namespace n
+            WHERE r.rolname = current_user AND n.nspname = %s
+        ''', (expected_role, self.schema, self.schema)).fetchone()
+        if not result or not all(result.values()):
+            raise RuntimeError('PostgreSQL pilot must use the dedicated restricted runtime login.')
 
     def check_private_schema(self, *, managed):
         expected = ('private_schema_migrations', 'identity_migrations') if managed else ('private_schema_migrations',)
