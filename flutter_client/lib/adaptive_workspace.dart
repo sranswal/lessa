@@ -54,11 +54,6 @@ class AdaptiveOverview extends StatelessWidget {
     final assessed = concepts.where((c) => c['estimate'] != null).toList();
     final weak = concepts.where((c) => c['status'] == 'weak').toList();
     final mastery = assessed.where((c) => c['status'] == 'mastered').length;
-    final average = assessed.isEmpty
-        ? null
-        : (assessed.fold<int>(0, (sum, c) => sum + (c['estimate'] as int)) /
-                  assessed.length)
-              .round();
     final due = concepts.where((c) => c['due_on'] is String).toList()
       ..sort(
         (a, b) => (a['due_on'] as String).compareTo(b['due_on'] as String),
@@ -88,8 +83,19 @@ class AdaptiveOverview extends StatelessWidget {
             ),
             const Text('Coverage of tracked Class 10 Mathematics concepts'),
             LinearProgressIndicator(value: learningProgress),
-            if (average != null)
-              Text('Average across assessed concepts: $average%'),
+            if (assessed.isEmpty)
+              const Text(
+                'Complete a diagnostic or concept quiz to see progress here.',
+              )
+            else
+              const Text(
+                'Concept status is a learning estimate based on saved '
+                'answers and checks. It can change as you practice.',
+              ),
+            if (mastery > 0)
+              Text(
+                'Demonstrated strengths · ${assessed.where((c) => c['status'] == 'mastered').map((c) => c['title']).join(', ')}',
+              ),
             if (weak.isNotEmpty)
               Text(
                 [
@@ -433,7 +439,9 @@ class _AssessmentPageState extends State<AssessmentPage> {
   int _index = 0;
   bool _busy = false;
   String? _error;
-  Json? _result;
+  late Json? _result = widget.assessment['state'] == 'completed'
+      ? widget.assessment
+      : null;
 
   String get _id => widget.assessment['id'] as String;
   bool get _diagnostic => widget.assessment['kind'] == 'diagnostic';

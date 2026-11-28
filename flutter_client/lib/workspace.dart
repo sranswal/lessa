@@ -42,6 +42,7 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
   List<Json> _threads = [];
   String? _error;
   bool _busy = true;
+  bool _identityConfigured = false;
   String _page = 'Subjects';
   String? _selectedSubjectId;
   bool _showCurriculum = false;
@@ -55,7 +56,7 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
   Future<void> _takeTour() async {
     if (_tourOpen || _student == null) return;
     _tourOpen = true;
-    _navigate('Overview');
+    _navigate('Home');
     final firstName = (_student!['name'] as String).split(' ').first;
     try {
       await showGeneralDialog<void>(
@@ -92,11 +93,12 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
     api.restore();
     _run(() async {
       await api.configureIdentity();
+      _identityConfigured = true;
       await _load();
     });
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool refreshCatalog = true}) async {
     if (api.token == null && !api.managed) return;
     final student = await api.me();
     if (api.managed && (student['preferences'] as Json)['complete'] != true) {
@@ -114,7 +116,7 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
       return;
     }
     final data = await Future.wait<Object>([
-      api.catalog(),
+      if (refreshCatalog) api.catalog() else Future.value(_catalog),
       api.threads(),
       api.learner(),
     ], eagerError: true);
@@ -123,7 +125,7 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
     final learning = data[2] as Json;
     if (!mounted) return;
     setState(() {
-      if (api.managed && _student == null) _page = 'Overview';
+      if (api.managed && _student == null) _page = 'Home';
       _student = student;
       _catalog = catalog;
       _threads = threads;
@@ -173,7 +175,7 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
         }, voiceCheck),
       ),
     );
-    if (mounted) await _load();
+    if (mounted) await _load(refreshCatalog: false);
   }
 
   Future<void> _newLesson([String? subject, bool voiceCheck = false]) async {
@@ -258,7 +260,8 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
   @override
   Widget build(BuildContext context) {
     final student = _student;
-    if (student == null && (api.token != null || api.managed || _busy)) {
+    if (student == null &&
+        (api.token != null || api.managed || _busy || !_identityConfigured)) {
       return Scaffold(
         body: Center(
           child: Column(
@@ -276,7 +279,11 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
               if (_error != null) _ErrorText(_error!),
               if (!_busy)
                 TextButton(
-                  onPressed: () => _run(_load),
+                  onPressed: () => _run(() async {
+                    await api.configureIdentity();
+                    _identityConfigured = true;
+                    await _load();
+                  }),
                   child: const Text('Retry'),
                 ),
             ],
@@ -375,6 +382,9 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
                             constraints: const BoxConstraints(maxWidth: 1120),
                             child: switch (_page) {
                               'Subjects' => _subjectsPage(),
+                              'My Classes' => _classesPage(),
+                              'Practice' => _practicePage(),
+                              'Progress' => _progressPage(),
                               'Concept graph' => _graphPage(),
                               'Profile' => _profile(student),
                               _ => _overview(student),
@@ -400,17 +410,19 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
       border: Border(right: BorderSide(color: brandBorder)),
     ),
     child: SafeArea(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: ListView(
         children: [
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 20),
             child: LessaMark(width: 168),
           ),
           for (final (name, icon) in const [
-            ('Overview', Icons.space_dashboard_outlined),
+            ('Home', Icons.space_dashboard_outlined),
             ('Subjects', Icons.menu_book_outlined),
-            ('Concept graph', Icons.account_tree_outlined),
+            ('My Classes', Icons.forum_outlined),
+            ('Practice', Icons.edit_note_outlined),
+            ('Progress', Icons.insights_outlined),
+            ('Profile', Icons.person_outline),
           ])
             ListTile(
               leading: Icon(icon),
@@ -427,7 +439,7 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
                 _navigate(name);
               },
             ),
-          const Spacer(),
+          const Divider(height: 32),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: _avatar(student),
@@ -447,20 +459,20 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
     onPressed: _busy || _catalog.isEmpty
         ? null
         : () {
-            if (subject == null && _catalog.any((s) => s['id'] == 'math')) {
+            if (subject == null) {
               _navigate('Subjects');
             } else {
               _newLesson(subject);
             }
           },
     icon: const Icon(Icons.add),
-    label: const Text('Start new lesson'),
+    label: const Text('Start learning'),
   );
 
   Widget _overview(Json student) {
     final firstName = (student['name'] as String).split(' ').first;
     final recent = _threads.where((thread) => thread['preview'] != null);
-    final next = recent.firstOrNull;
+    final next = recent.firstOrNull ?? _threads.firstOrNull;
     final activity = student['activity'] as Json;
     final diagnostic = _learning?['diagnostic'];
     final recommendation = _learning?['recommendation'] as Json?;
@@ -486,16 +498,14 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
               Expanded(
                 child: _stack([
                   Text(
-                    api.managed && next == null
-                        ? 'Start learning'
-                        : 'Continue learning',
+                    next == null ? 'Start learning' : 'Continue learning',
                     style: const TextStyle(
                       color: brandPurple,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   Text(
-                    next?['last_topic'] as String? ??
+                    next?['title'] as String? ??
                         (needsDiagnostic
                             ? (mathAvailable
                                   ? 'Find your Mathematics starting point'
@@ -560,8 +570,18 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
       if (mathAvailable) _learningActions(),
       if (mathAvailable) _adaptive(),
       const SizedBox(height: 16),
+      if (next == null)
+        _panel(
+          const ListTile(
+            leading: Icon(Icons.lightbulb_outline),
+            title: Text('How learning works'),
+            subtitle: Text(
+              'Pick a subject, ask a question and follow the whiteboard. '
+              'Your saved classes will appear here as you learn.',
+            ),
+          ),
+        ),
       _title('Recent conversations'),
-      if (next == null) const Text('No saved conversations yet.'),
       Text(
         [
           activity['lessons_with_activity'],
@@ -599,9 +619,9 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
     final id = subject['id'] as String;
     final teacher = subject['teacher'] as Json;
     final history = _threads.where((thread) => thread['subject_id'] == id);
-    final latest = history
-        .where((thread) => thread['preview'] != null)
-        .firstOrNull;
+    final latest =
+        history.where((thread) => thread['preview'] != null).firstOrNull ??
+        history.firstOrNull;
     final topics = rows(subject['topics']);
     final approvedVideo = !api.managed && teacher['video_mode'] == 'approved';
     return _stack([
@@ -702,6 +722,28 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
       if (approvedVideo)
         const Text(
           'Starting with video opens a LiveAvatar session. Provider credits may apply.',
+        ),
+      _title('Subject progress'),
+      if (rows(subject['chapters']).isNotEmpty) ...[
+        Text(_mathCoverage),
+        TextButton(
+          onPressed: () => _navigate('Practice'),
+          child: const Text('Mathematics quizzes and practice'),
+        ),
+        if (_learning?['recommendation'] case final Json recommendation)
+          _panel(
+            ListTile(
+              title: Text(recommendation['title'] as String),
+              subtitle: Text(recommendation['reason'] as String),
+              onTap: _busy
+                  ? null
+                  : () => _run(() => _recommended(recommendation)),
+            ),
+          ),
+      ] else
+        const Text(
+          'Open tutoring is available here. Structured curriculum, '
+          'quizzes and concept estimates are available in Class 10 Mathematics.',
         ),
       _title('Saved classes & whiteboards'),
       if (latest != null)
@@ -945,16 +987,14 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
   }
 
   Future<void> _showArchive() async {
-    final archived = (await api.threads(
-      archived: true,
-    )).where((thread) => thread['subject_id'] == 'math').toList();
+    final archived = await api.threads(archived: true);
     if (!mounted) return;
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => _ConversationArchive(api: api, threads: archived),
       ),
     );
-    if (mounted) await _load();
+    if (mounted) await _load(refreshCatalog: false);
   }
 
   Future<void> _manageThread(Json thread, String action) async {
@@ -984,7 +1024,7 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
       if (rename == null || rename.trim().isEmpty) return;
       await api.updateThread(id, {'title': rename.trim()});
     }
-    if (mounted) await _load();
+    if (mounted) await _load(refreshCatalog: false);
   }
 
   Widget _learningActions() => Wrap(
@@ -1004,6 +1044,108 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
       ),
     ],
   );
+
+  bool get _hasMathematics => _catalog.any((s) => s['id'] == 'math');
+
+  String get _mathCoverage {
+    final concepts = rows(_learning?['concepts']);
+    final assessed = concepts.where((c) => c['estimate'] != null).length;
+    return assessed == 0
+        ? 'No assessed concepts yet. Try the diagnostic to get started.'
+        : '$assessed of ${concepts.length} tracked concepts assessed';
+  }
+
+  Widget _classesPage() => _stack([
+    _heading(
+      'My Classes',
+      OutlinedButton.icon(
+        onPressed: _busy ? null : () => _run(_showArchive),
+        icon: const Icon(Icons.archive_outlined),
+        label: const Text('Archived classes'),
+      ),
+    ),
+    _threadList(_threads),
+  ]);
+
+  Widget _practicePage() => _stack([
+    _heading('Practice'),
+    if (_hasMathematics) ...[
+      _panel(
+        _stack([
+          _title('Class 10 Mathematics'),
+          const Text(
+            'Find your starting point or practice a specific concept.',
+          ),
+          Wrap(
+            spacing: spaceSmall,
+            runSpacing: spaceSmall,
+            children: [
+              FilledButton(
+                onPressed: _busy
+                    ? null
+                    : () => _run(() => _assessment('diagnostic')),
+                child: Text(switch (_learning?['diagnostic']) {
+                  'open' => 'Continue diagnostic',
+                  'completed' => 'View diagnostic',
+                  _ => 'Start diagnostic',
+                }),
+              ),
+              OutlinedButton(
+                onPressed: () => _navigate('Concept graph'),
+                child: const Text('Choose a concept'),
+              ),
+            ],
+          ),
+        ]),
+      ),
+      _adaptive(),
+    ] else
+      const Text(
+        'Select Mathematics in your preferences to access the '
+        'Class 10 diagnostic and practice.',
+      ),
+  ]);
+
+  Widget _progressPage() => _stack([
+    _heading('Progress'),
+    for (final subject in _catalog)
+      _panel(
+        ListTile(
+          leading: Icon(_subjectIcon(subject['id'])),
+          title: Text(subject['name'] as String),
+          subtitle: Text(
+            subject['id'] == 'math'
+                ? _mathCoverage
+                : '${_threads.where((t) => t['subject_id'] == subject['id'] && t['preview'] != null).length} active classes with saved activity',
+          ),
+          onTap: () =>
+              _navigate('Subjects', subjectId: subject['id'] as String),
+        ),
+      ),
+    if (_hasMathematics) ...[
+      _panel(
+        _stack([
+          _title('Completed assessments'),
+          if (rows(_learning?['completed_assessments']).isEmpty)
+            const Text('Your completed assessments will appear here.'),
+          for (final assessment in rows(_learning?['completed_assessments']))
+            Text(
+              '${assessment['count']} · ${switch (assessment['kind']) {
+                'diagnostic' => 'Starting diagnostic',
+                'subject_diagnostic' => 'Mathematics diagnostic',
+                'chapter_diagnostic' => 'Chapter diagnostic',
+                'chapter_quiz' => 'Chapter quiz',
+                'concept_quiz' => 'Concept quiz',
+                'review' => 'Spaced review',
+                _ => 'Practice',
+              }}',
+            ),
+        ]),
+      ),
+      _learningActions(),
+      _adaptive(),
+    ],
+  ]);
 
   Widget _graphPage() {
     final concepts = rows(_learning?['concepts']);
@@ -1202,6 +1344,29 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
           ),
           const SizedBox(height: 8),
           const Divider(),
+          if (student['preferences'] case final Json preferences) ...[
+            _title('Learning preferences'),
+            Text(
+              rows(
+                student['enrolled_subjects'],
+              ).map((s) => s['name']).join(', '),
+            ),
+            Text(switch (preferences['language']) {
+              'hi' => 'Teaching language · Hindi',
+              'hinglish' => 'Teaching language · Hinglish',
+              _ => 'Teaching language · English',
+            }),
+            Text(
+              preferences['curriculum'] == 'class10-math'
+                  ? 'Curriculum · Class 10 Mathematics'
+                  : 'Curriculum · Open tutoring',
+            ),
+            Text(switch (preferences['mode']) {
+              'voice' => 'Classroom preference · Voice',
+              'video' => 'Classroom preference · Video',
+              _ => 'Classroom preference · Chat',
+            }),
+          ],
           _title('Learning goal'),
           Text(
             (student['goal'] as String?)?.trim().isNotEmpty == true
@@ -1304,7 +1469,10 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
       spacing: 16,
       runSpacing: 8,
       children: [
-        Text(title, style: Theme.of(context).textTheme.headlineMedium),
+        Semantics(
+          header: true,
+          child: Text(title, style: Theme.of(context).textTheme.headlineMedium),
+        ),
         ?action,
       ],
     ),
@@ -1359,7 +1527,7 @@ class _ConversationArchiveState extends State<_ConversationArchive> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Mathematics')),
+    appBar: AppBar(title: const Text('Archived conversations')),
     body: Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -1367,11 +1535,6 @@ class _ConversationArchiveState extends State<_ConversationArchive> {
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            Text(
-              'Archived conversations',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-            const SizedBox(height: 6),
             const Text(
               'Restore a conversation to bring its saved messages and whiteboard back to your class list.',
             ),
@@ -1403,7 +1566,7 @@ class _ConversationArchiveState extends State<_ConversationArchive> {
                             ),
                             Text(
                               [
-                                thread['chapter'] ?? 'Mathematics',
+                                thread['chapter'] ?? thread['subject'],
                                 thread['concept'],
                               ].whereType<String>().join(' · '),
                             ),

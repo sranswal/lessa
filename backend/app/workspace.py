@@ -327,6 +327,11 @@ def learner_progress(student=Depends(current_student)):
             SELECT state FROM assessment_sessions WHERE student_id=? AND kind='diagnostic'
             ORDER BY rowid DESC LIMIT 1
         """, (student['id'],)).fetchone()
+        completed_assessments = [dict(row) for row in conn.execute("""
+            SELECT COALESCE(purpose, kind) AS kind, COUNT(*) AS count
+            FROM assessment_sessions WHERE student_id=? AND state='completed'
+            GROUP BY COALESCE(purpose, kind) ORDER BY kind
+        """, (student['id'],))]
         review_history = [dict(row) for row in conn.execute("""
             SELECT h.attempt_id,a.concept_id,a.kind,a.created_at,h.due_on,h.interval_days,h.outcome
             FROM review_history h JOIN learner_attempts a ON a.id=h.attempt_id
@@ -335,7 +340,7 @@ def learner_progress(student=Depends(current_student)):
         return {'concepts':concepts,'evidence':evidence,'today':learner.today().isoformat(),
                 'recommendation':learner.decide(concepts),
                 'diagnostic':diagnostic['state'] if diagnostic else 'available',
-                'review_history':review_history}
+                'review_history':review_history,'completed_assessments':completed_assessments}
 
 
 @router.get('/learner/teacher-insights')
@@ -430,6 +435,8 @@ def open_assessment(body: AssessmentRequest, student=Depends(current_student)):
                 if existing['state'] == 'skipped':
                     conn.execute("UPDATE assessment_sessions SET state='open' WHERE id=?", (existing['id'],))
                     existing = assessment_for(conn,sid,existing['id'])
+                if existing['state'] == 'completed':
+                    return assessment_result(conn, sid, existing)
                 return assessment_document(conn, existing)
             question_ids = learner.DIAGNOSTIC
         elif body.kind in ('subject_diagnostic', 'chapter_diagnostic', 'chapter_quiz'):

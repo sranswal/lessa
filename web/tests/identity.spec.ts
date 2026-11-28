@@ -77,6 +77,16 @@ async function register(page: Page, info: TestInfo, name: string, email: string,
   return data.id as string;
 }
 
+async function enableFlutterAccessibility(page: Page) {
+  const placeholder = page.locator("flt-semantics-placeholder");
+  await expect(placeholder).toBeAttached();
+  await placeholder.dispatchEvent("click");
+}
+
+async function tapFlutter(page: Page, name: string | RegExp) {
+  await page.getByRole("button", { name, exact: true }).click({ force: true, timeout: 8_000 });
+}
+
 async function playLesson(page: Page, thread: string) {
   const events = await page.evaluate((id) => new Promise<string[]>((resolve, reject) => {
     const socket = new WebSocket(`ws://${location.host}/ws/lesson?mode=demo&thread_id=${id}`, ["lessa.v1"]);
@@ -100,6 +110,7 @@ test("isolated browser accounts onboard, restore a lesson, recover and delete", 
   try {
     const a = await first.newPage();
     const b = await second.newPage();
+    await b.setViewportSize({ width: 390, height: 844 });
     await a.goto("/app/");
     await expect(a).toHaveURL(/\/login\/$/, { timeout: 25_000 });
     await expect(a.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
@@ -114,11 +125,88 @@ test("isolated browser accounts onboard, restore a lesson, recover and delete", 
     const idA = await register(a, info, "Learner A", emailA, true);
     const idB = await register(b, info, "Learner B", emailB, false);
     expect(idA).not.toBe(idB);
+    await capture(b, info, "dashboard-mobile");
+    await b.route("**/api/learner", route => route.fulfill({ status: 500, json: {} }), { times: 1 });
+    await b.reload();
+    await enableFlutterAccessibility(b);
+    const retry = b.waitForResponse(response => response.url().endsWith("/api/learner") && response.ok());
+    await tapFlutter(b, "Retry");
+    await retry;
+    await tapFlutter(b, "Open navigation menu");
+    await tapFlutter(b, "My Classes");
+    await expect(b.getByRole("heading", { name: "My Classes" })).toBeVisible();
+    const catalog = await (await a.request.get("/api/catalog")).json();
+    const mathematics = catalog.find((subject: { id: string }) => subject.id === "math");
+    const chapter = mathematics.chapters[0];
+    const concept = chapter.concepts[0];
+    const before = await (await a.request.get("/api/learner")).json();
+    expect(before.completed_assessments).toEqual([]);
+    expect(before.evidence).toEqual([]);
     const created = await a.request.post("/api/threads", { headers, data: { topic_id: "pythagoras" } });
     expect(created.status()).toBe(201);
     const { id } = await created.json();
     await playLesson(a, id);
+    await enableFlutterAccessibility(a);
+    await tapFlutter(a, /Mathematics.*Maya Rao/s);
+    await tapFlutter(a, "Class 10 curriculum & progress");
+    await tapFlutter(a, /1\. Real Numbers/);
+    await tapFlutter(a, /Prime factorization/);
+    const classCreated = a.waitForResponse(response =>
+      response.url().endsWith("/api/threads") && response.request().method() === "POST");
+    await tapFlutter(a, "Learn with Lessa");
+    const structured = await classCreated;
+    expect(structured.status()).toBe(201);
+    const classData = await structured.json();
+    expect(classData).toMatchObject({ chapter_id: chapter.id, concept_id: concept.id });
+    const lessonEvents: string[] = [];
+    a.on("websocket", socket => {
+      if (new URL(socket.url()).pathname !== "/ws/lesson") return;
+      socket.on("framereceived", ({ payload }) => {
+        if (typeof payload === "string") lessonEvents.push(JSON.parse(payload).type);
+      });
+    });
+    await tapFlutter(a, "Start scripted demo");
+    await expect.poll(() => lessonEvents).toContain("connected");
+    await tapFlutter(a, "Explain simpler");
+    await expect.poll(() => lessonEvents).toContain("turn_complete");
+    expect(lessonEvents).toContain("whiteboard");
+    await capture(a, info, "scripted-classroom");
+    await tapFlutter(a, "End Class");
+    const quizStarted = a.waitForResponse(response =>
+      response.url().endsWith("/api/learner/assessments") && response.request().method() === "POST");
+    await tapFlutter(a, "Concept Quiz");
+    const started = await quizStarted;
+    expect(started.ok()).toBeTruthy();
+    const quiz = await started.json();
+    const answers = quiz.questions.map((question: { id: string }) => ({
+      id: question.id, answer: "7", reasoning: "84 = 2 × 2 × 3 × 7",
+    }));
+    expect((await b.request.post(`/api/learner/assessments/${quiz.id}/submit`, {
+      headers, data: { answers },
+    })).status()).toBe(404);
+    await a.getByRole("textbox", { name: "Your answer" }).fill("7", { timeout: 8_000 });
+    const submission = a.waitForResponse(response =>
+      response.url().endsWith(`/api/learner/assessments/${quiz.id}/submit`));
+    await tapFlutter(a, "See results");
+    const submitted = await submission;
+    expect(submitted.ok()).toBeTruthy();
+    expect((await submitted.json()).state).toBe("completed");
+    const dashboard = a.waitForResponse(response => response.url().endsWith("/api/learner") && response.ok());
+    await a.reload();
+    const progress = await (await dashboard).json();
+    expect(progress.completed_assessments).toContainEqual({ kind: "concept_quiz", count: 1 });
+    expect(progress.evidence).toEqual(expect.arrayContaining([
+      expect.objectContaining({ concept_id: concept.id, outcome: "correct" }),
+    ]));
+    expect(progress.concepts).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: concept.id, estimate: expect.any(Number) }),
+    ]));
+    expect((await (await b.request.get("/api/learner")).json()).completed_assessments).toEqual([]);
+    await enableFlutterAccessibility(a);
+    await expect(a.getByRole("button", { name: "Continue lesson" })).toBeVisible();
+    await capture(a, info, "dashboard-returning");
     expect((await b.request.get(`/api/threads/${id}/board`)).status()).toBe(404);
+    expect((await b.request.get(`/api/threads/${classData.id}`)).status()).toBe(404);
     expect(await (await b.request.get("/api/threads")).json()).toEqual([]);
     await a.goto("/settings/");
     await a.getByRole("button", { name: "Log out" }).click();
@@ -136,10 +224,45 @@ test("isolated browser accounts onboard, restore a lesson, recover and delete", 
     await a.getByRole("button", { name: "Log in", exact: true }).click();
     await expect(a).toHaveURL(/\/app\/$/);
     expect((await (await a.request.get(`/api/threads/${id}/board`)).json()).revision).toBeGreaterThan(0);
+    await enableFlutterAccessibility(a);
+    const restored = a.waitForResponse(response => response.url().endsWith(`/api/threads/${classData.id}`) && response.ok());
+    await a.getByRole("button", { name: "Continue lesson" }).click({ force: true, timeout: 8_000 });
+    const saved = await (await restored).json();
+    expect(saved.board.revision).toBeGreaterThan(0);
+    expect(saved.messages.length).toBeGreaterThan(0);
+    await expect(a.getByRole("button", { name: "Open conversation history" })).toBeVisible();
+    await a.getByRole("button", { name: /^Return to (workspace|chapter)$/ }).click({ force: true, timeout: 8_000 });
+    const physics = await a.request.post("/api/threads", {
+      headers, data: { subject_id: "physics", title: "My Physics questions" },
+    });
+    expect(physics.status()).toBe(201);
+    const physicsId = (await physics.json()).id;
+    const archived = await a.request.patch(`/api/threads/${physicsId}`, {
+      headers, data: { archived: true },
+    });
+    expect(archived.ok()).toBeTruthy();
+    await tapFlutter(a, "My Classes");
+    await tapFlutter(a, "Archived classes");
+    const restore = a.waitForResponse(response =>
+      response.url().endsWith(`/api/threads/${physicsId}`) && response.request().method() === "PATCH");
+    await tapFlutter(a, "Restore");
+    expect((await (await restore).json()).archived_at).toBeNull();
     await a.goto("/settings/");
     await a.getByLabel("Display name").fill("Returning Learner A");
+    await a.getByLabel("Preferred teaching language").selectOption("hi");
+    await a.getByLabel("Preferred classroom mode").selectOption("video");
+    await a.getByRole("checkbox", { name: "Chemistry" }).check();
+    await a.getByLabel("Learning goal", { exact: false }).fill("Review my recent work");
     await a.getByRole("button", { name: "Save preferences" }).click();
     await expect(a.getByRole("status")).toContainText("Preferences saved");
+    await a.reload();
+    await expect(a.getByLabel("Display name")).toHaveValue("Returning Learner A");
+    const updated = await (await a.request.get("/api/me")).json();
+    expect(updated).toMatchObject({
+      name: "Returning Learner A", goal: "Review my recent work",
+      preferences: { language: "hi", mode: "video" },
+      enrolled_subjects: expect.arrayContaining([expect.objectContaining({ id: "chemistry" })]),
+    });
     await a.getByText("Delete my account", { exact: true }).click();
     await a.getByLabel("Confirm your current password").fill(nextPassword);
     await a.getByLabel("Type DELETE to confirm").fill("DELETE");
