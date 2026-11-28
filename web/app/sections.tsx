@@ -1,4 +1,3 @@
-import Link from "next/link";
 
 const subjects = [
   ["𝑥²", "Mathematics", "Class 10 Mathematics includes 14 structured chapters, quizzes and targeted practice.", "Structured curriculum"],
@@ -37,9 +36,9 @@ export function Subjects() {
 }
 
 export function Trust() {
-  return <section className="trust shell"><div><h2>Know what happens to your work.</h2><p>This preview uses a scripted lesson and asks for no microphone or account. In the learning app, saved conversations, boards and practice help you resume. AI explanations can be wrong. Live access for school-age learners is pending provider and privacy review.</p></div><Link className="button secondary" href="/privacy/">Read about privacy</Link></section>;
+  return <section className="trust shell"><div><h2>Know what happens to your work.</h2><p>This preview uses a scripted lesson and asks for no microphone or account. In the learning app, saved conversations, boards and practice help you resume. AI explanations can be wrong. Live access for school-age learners is pending provider and privacy review.</p></div><a className="button secondary" href="/privacy/">Read about privacy</a></section>;
 }
 
 export function Closing() {
-  return <section className="closing shell"><h2>Ready to see it in action?</h2><div className="button-row"><Link className="button primary" href="/demo/">Try the classroom</Link><Link className="button secondary" href="/login/">Log in</Link></div></section>;
+  return <section className="closing shell"><h2>Ready to see it in action?</h2><div className="button-row"><a className="button primary" href="/demo/">Try the classroom</a><a className="button secondary" href="/login/">Log in</a></div></section>;
 }

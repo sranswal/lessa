@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 
 test("public navigation, routes, and account availability survive reload", async ({ page }) => {
+  const failedAssets: string[] = [];
+  page.on("response", (response) => { if (response.status() >= 400 && response.request().resourceType() !== "document") failedAssets.push(response.url()); });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Get curious. See it click." })).toBeVisible();
   await page.getByRole("navigation", { name: "Product", exact: true }).getByRole("link", { name: "Features" }).click();
@@ -13,6 +15,7 @@ test("public navigation, routes, and account availability survive reload", async
   await expect(page.getByText("New learner accounts aren’t open yet.")).toBeVisible();
   await page.getByRole("link", { name: "Open learning app" }).click();
   await expect(page).toHaveURL(/\/app\/$/);
+  expect(failedAssets).toEqual([]);
 });
 
 test("autoplay, pause, manual steps, and replay stay local", async ({ page }) => {

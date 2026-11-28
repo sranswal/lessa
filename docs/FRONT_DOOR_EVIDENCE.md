@@ -1,6 +1,6 @@
 # Codex evidence · Sprint 01 · The Front Door
 
-Observed and proposed outcomes recorded 28 November 2026 IST on `feature/lessa-front-door`. The existing application started at `62f92ee`. Discovery was checkpointed at `fc31884`. The implementation and evidence commit is the commit introducing this file. Existing historical submission records are preserved. OpenAI Build with Codex eligibility remains unresolved.
+Observed and proposed outcomes recorded 28 November 2026 IST on `feature/lessa-front-door`. The existing application started at `62f92ee`. Discovery was checkpointed at `fc31884`. The implementation is in `cde2a60` with a subsequent static navigation fix. Existing historical submission records are preserved. OpenAI Build with Codex eligibility remains unresolved.
 
 ## Lifecycle record
 
@@ -27,7 +27,7 @@ Observed and proposed outcomes recorded 28 November 2026 IST on `feature/lessa-f
 | Isolated Flutter component harness | All 18 unchanged Dart tests passed in the local Flutter test engine with the SoLoud hook excluded. The Chrome variant of that temporary harness stalled at loading and was stopped. The 18 passes are engine results. |
 | npm run build and npm run check | Static export and TypeScript passed on Node 24.21.0. |
 | npm audit --audit-level=moderate | Zero known vulnerabilities reported for the installed website lockfile at audit time. |
-| npm test -- --workers=2 | 5 passed in 11.9s on Chrome. Covered all eight public route direct visits and refreshes, signup and login availability, no-JS transcript and keyboard access, responsive layouts, deterministic controls and both answer outcomes, no external requests, no microphone and no sockets in the preview, Flutter runtime render and reload, and authenticated scripted board events over the shared-origin WebSocket. |
+| npm test -- --workers=2 | Five Chrome checks cover all eight public route direct visits and refreshes, signup and login availability, no-JS transcript and keyboard access, responsive layouts, deterministic controls and both answer outcomes, no external requests, no microphone and no sockets in the preview, Flutter runtime render and reload, and authenticated scripted board events over the shared-origin WebSocket. The navigation regression check also rejects non-document HTTP failures. |
 | Desktop and mobile screenshot capture | Chrome full-page screenshots at desktop 1440px and mobile 390px. Both had zero horizontal overflow. Brand asset loaded at both widths. Captures are local evidence artifacts, outside tracked source. |
 | Workflow, dependency review and repository scope | Workflow parsed locally. Staged diff whitespace check and targeted secret-pattern check passed. See [dependency and asset notes](FRONT_DOOR.md#dependency-and-asset-review). Dedicated full-history and release-artifact scans remain release work. |
 
@@ -36,3 +36,5 @@ Observed and proposed outcomes recorded 28 November 2026 IST on `feature/lessa-f
 Public account entry deliberately collects no credentials. Supabase, Google OAuth and two-learner isolation were not exercised. The local server uses synthetic legacy identity and a temporary SQLite database. Production PostgreSQL, HTTPS ingress, callback handling, full production CSP, real microphone/voice and provider calls were not run. Optional preview audio and a dark theme were deferred. Gemini audience restrictions remain a gate. Approved provider resources, legal copy, intended launch markets, account isolation and deletion are Sprint 02 decisions.
 
 Codex metadata for the sprint recorded `gpt-6.2-sol`. Observed capabilities include repository inspection, source and documentation changes, upstream dependency research, shell testing, Chrome verification, screenshot capture, and local Git commits. Host usernames, tokens, student data and raw session transcripts are excluded from this record.
+
+After the implementation commit, final server logs exposed failed Next.js route-data prefetch on the static file server. The follow-up switched brochure links to normal HTML navigation. This also lets the mobile menu reset naturally on navigation. Static export and TypeScript passed again, and the final browser run passed all five checks in 11.8 seconds.
