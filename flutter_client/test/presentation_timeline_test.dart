@@ -23,6 +23,23 @@ Map<String, dynamic> highlight(int revision) => {
 };
 
 void main() {
+  test('snapshot reset cannot replay queued revisions from an old session', () {
+    final timeline = PresentationTimeline()..start();
+    final items = <BoardItem>[];
+    final revision = BoardRevision();
+    timeline.enqueueBoard(triangle(1));
+    timeline.applyNextBoard(items, revision);
+    timeline.enqueueBoard(highlight(2));
+    timeline.start();
+    expect(timeline.applyNextBoard(items, revision), isNull);
+    expect(items.single.highlightedSide, isNull);
+    expect(timeline.motions, isEmpty);
+    timeline.enqueueBoard(highlight(2));
+    expect(timeline.applyNextBoard(items, revision)?.elementId, 'right-triangle');
+    timeline.enqueueBoard(highlight(2));
+    expect(timeline.applyNextBoard(items, revision), isNull);
+  });
+
   test('shares ordering across captions, accepted drawing and playback', () {
     final timeline = PresentationTimeline()..start();
     final items = <BoardItem>[];

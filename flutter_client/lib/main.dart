@@ -853,6 +853,7 @@ class _LessonPageState extends State<LessonPage>
           setState(() => _state = LessonState.thinking);
         }
       case 'assistant_transcript':
+        _commitPendingBoard();
         if (event['text'] case final String text) {
           if (_teacherClosed) {
             _recordPresentation(
@@ -865,6 +866,7 @@ class _LessonPageState extends State<LessonPage>
           });
         }
       case 'audio_out':
+        _commitPendingBoard();
         if (_chat) return;
         if (_tutorMuted) _skipAudioTurn = true;
         if (_skipAudioTurn) return;
@@ -911,6 +913,7 @@ class _LessonPageState extends State<LessonPage>
           }
         });
       case 'turn_complete':
+        _commitPendingBoard();
         if (_submittedDraft case final draft? when _composer.text == draft) {
           _composer.clear();
         }
@@ -945,6 +948,9 @@ class _LessonPageState extends State<LessonPage>
   }
 
   void _restoreBoard(Object? document) {
+    _boardTimer?.cancel();
+    _boardTimer = null;
+    _lessonTimeline.start();
     _lessonTimeline.cancelMotions();
     restoreBoardDocument(_board, _boardRevision, document);
   }
@@ -952,6 +958,19 @@ class _LessonPageState extends State<LessonPage>
   void _queueBoardUpdate(Map<String, dynamic> event) {
     _lessonTimeline.enqueueBoard(event);
     if (_boardTimer == null) _showBoardStep();
+  }
+
+  // Server board events precede their explanation. Commit their revisions
+  // before presenting captions or speech, while retaining progressive ink.
+  void _commitPendingBoard() {
+    if (!_usable || !_connected) return;
+    _boardTimer?.cancel();
+    _boardTimer = null;
+    while (_lessonTimeline.hasBoardSteps) {
+      _showBoardStep();
+      _boardTimer?.cancel();
+      _boardTimer = null;
+    }
   }
 
   void _showBoardStep() {
