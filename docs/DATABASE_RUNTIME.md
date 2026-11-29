@@ -11,10 +11,12 @@ libpq service and password files. Check current TLS, application object ownershi
 RLS, and whether the candidate role already exists. Check the dashboard separately
 for Data API schema exposure. Use the same read-only probe with the candidate
 login afterward. Review effective schema grants inherited via PUBLIC as well as
-direct grants. Treat permanent CREATE in any other schema, unexpected memberships,
+direct grants. Treat permanent CREATE in any schema, unexpected memberships,
 ownership, bypass rights, application marker writes or browser privileges as
-acceptance failures and stop for separate review. Verify the credential column
-grants separately because table privilege checks omit column-only grants.
+acceptance failures and stop for separate review. Review any readable or writable
+non-application relations, executable application or managed routines, and
+unexpected CONNECT or TEMP rights under project defaults. The credential column
+list should contain only student_id and digest.
 
 1. Open **Supabase Dashboard → Database Settings → SSL Configuration → Download certificate** for this project. Store the public CA file in a deployment trust bundle or outside the checkout. Keep the direct endpoint currently configured. Use its hostname in the connection string.
 2. Add `sslmode=verify-full` and `sslrootcert=<absolute path to project CA>` to the owner connection. Use an appropriately escaped URI or libpq keyword DSN. With this DSN, verify `SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()` returns true. Also test failure with the wrong CA. Do not upload or print the DSN.
