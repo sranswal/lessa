@@ -93,13 +93,16 @@ void main() {
       expect(interrupt.epoch, isNot(first.epoch));
       expect(first.motion!.cancelled, isTrue);
       expect(timeline.applyNextBoard(items, revision), isNull);
-      expect(items.single.highlightedSide, 'c');
-      timeline.enqueueBoard(highlight(2));
+      expect(items.single.highlightedSide, isNull);
       expect(timeline.applyNextBoard(items, revision), isNull);
       timeline.enqueueBoard(highlight(3));
       final fresh = timeline.applyNextBoard(items, revision)!;
       expect(fresh.epoch, interrupt.epoch);
       expect(fresh.sequence, interrupt.sequence + 1);
+      timeline.enqueueBoard(highlight(2));
+      expect(timeline.applyNextBoard(items, revision), isNull);
+      timeline.enqueueBoard(highlight(3));
+      expect(timeline.applyNextBoard(items, revision), isNull);
     },
   );
 

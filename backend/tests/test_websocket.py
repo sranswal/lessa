@@ -21,6 +21,21 @@ def test_health():
     assert TestClient(app).get('/health').json()['status'] == 'ok'
 
 
+def test_new_turn_cancels_pending_scripted_delivery():
+    with TestClient(app).websocket_connect('/ws/lesson') as ws:
+        ws.receive_json()
+        ws.send_json({'type': 'user_text', 'text': 'Explain Pythagoras', 'turn_id': 1})
+        assert ws.receive_json()['type'] == 'turn_started'
+        assert ws.receive_json()['turn_id'] == 1
+        ws.send_json({'type': 'user_text', 'text': 'Explain more simply', 'turn_id': 2})
+        while ws.receive_json()['type'] != 'turn_started':
+            pass
+        events = read_turn(ws)
+        assert events and all(event['turn_id'] == 2 for event in events)
+        ws.send_json({'type': 'user_text', 'text': 'Duplicate', 'turn_id': 2})
+        assert ws.receive_json()['type'] == 'error'
+
+
 def test_demo_draws_triangle_and_explains():
     with TestClient(app).websocket_connect('/ws/lesson?topic=Pythagorean%20theorem') as ws:
         initial = ws.receive_json()

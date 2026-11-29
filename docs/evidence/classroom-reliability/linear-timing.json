@@ -1,0 +1,258 @@
+[
+  {
+    "name": "lessa:teacher:interruption_requested",
+    "ms": 3432
+  },
+  {
+    "name": "lessa:teacher:presentation_cancelled",
+    "ms": 3433
+  },
+  {
+    "name": "lessa:teacher:student_input_sent",
+    "ms": 3433
+  },
+  {
+    "name": "lessa:teacher:turn_started",
+    "ms": 3501
+  },
+  {
+    "name": "lessa:teacher:board_received",
+    "ms": 3557
+  },
+  {
+    "name": "lessa:teacher:board_presented",
+    "ms": 3563
+  },
+  {
+    "name": "lessa:teacher:board_frame_completed",
+    "ms": 3621
+  },
+  {
+    "name": "lessa:teacher:board_received",
+    "ms": 3832
+  },
+  {
+    "name": "lessa:teacher:board_presented",
+    "ms": 3834
+  },
+  {
+    "name": "lessa:teacher:board_frame_completed",
+    "ms": 3876
+  },
+  {
+    "name": "lessa:teacher:board_received",
+    "ms": 4155
+  },
+  {
+    "name": "lessa:teacher:board_presented",
+    "ms": 4157
+  },
+  {
+    "name": "lessa:teacher:board_frame_completed",
+    "ms": 4214
+  },
+  {
+    "name": "lessa:teacher:board_received",
+    "ms": 4334
+  },
+  {
+    "name": "lessa:teacher:board_presented",
+    "ms": 4384
+  },
+  {
+    "name": "lessa:teacher:board_frame_completed",
+    "ms": 4432
+  },
+  {
+    "name": "lessa:teacher:interruption_requested",
+    "ms": 4616
+  },
+  {
+    "name": "lessa:teacher:presentation_cancelled",
+    "ms": 4616
+  },
+  {
+    "name": "lessa:teacher:student_input_sent",
+    "ms": 4616
+  },
+  {
+    "name": "lessa:teacher:turn_started",
+    "ms": 4758
+  },
+  {
+    "name": "lessa:teacher:board_received",
+    "ms": 4759
+  },
+  {
+    "name": "lessa:teacher:board_presented",
+    "ms": 4760
+  },
+  {
+    "name": "lessa:teacher:board_frame_completed",
+    "ms": 4824
+  },
+  {
+    "name": "lessa:teacher:board_received",
+    "ms": 4954
+  },
+  {
+    "name": "lessa:teacher:board_presented",
+    "ms": 5010
+  },
+  {
+    "name": "lessa:teacher:board_frame_completed",
+    "ms": 5071
+  },
+  {
+    "name": "lessa:teacher:board_received",
+    "ms": 5206
+  },
+  {
+    "name": "lessa:teacher:board_presented",
+    "ms": 5207
+  },
+  {
+    "name": "lessa:teacher:board_frame_completed",
+    "ms": 5265
+  },
+  {
+    "name": "lessa:teacher:board_received",
+    "ms": 5513
+  },
+  {
+    "name": "lessa:teacher:board_presented",
+    "ms": 5513
+  },
+  {
+    "name": "lessa:teacher:board_frame_completed",
+    "ms": 5569
+  },
+  {
+    "name": "lessa:teacher:first_caption",
+    "ms": 5741
+  },
+  {
+    "name": "lessa:teacher:turn_complete_received",
+    "ms": 5805
+  },
+  {
+    "name": "lessa:teacher:interruption_requested",
+    "ms": 7022
+  },
+  {
+    "name": "lessa:teacher:presentation_cancelled",
+    "ms": 7022
+  },
+  {
+    "name": "lessa:teacher:student_input_sent",
+    "ms": 7022
+  },
+  {
+    "name": "lessa:teacher:turn_started",
+    "ms": 7108
+  },
+  {
+    "name": "lessa:teacher:board_received",
+    "ms": 7109
+  },
+  {
+    "name": "lessa:teacher:board_presented",
+    "ms": 7110
+  },
+  {
+    "name": "lessa:teacher:board_frame_completed",
+    "ms": 7169
+  },
+  {
+    "name": "lessa:teacher:board_received",
+    "ms": 7342
+  },
+  {
+    "name": "lessa:teacher:board_presented",
+    "ms": 7343
+  },
+  {
+    "name": "lessa:teacher:board_frame_completed",
+    "ms": 7403
+  },
+  {
+    "name": "lessa:teacher:first_caption",
+    "ms": 7627
+  },
+  {
+    "name": "lessa:teacher:turn_complete_received",
+    "ms": 7684
+  },
+  {
+    "name": "lessa:teacher:interruption_requested",
+    "ms": 8209
+  },
+  {
+    "name": "lessa:teacher:presentation_cancelled",
+    "ms": 8209
+  },
+  {
+    "name": "lessa:teacher:student_input_sent",
+    "ms": 8209
+  },
+  {
+    "name": "lessa:teacher:turn_started",
+    "ms": 8282
+  },
+  {
+    "name": "lessa:teacher:board_received",
+    "ms": 8283
+  },
+  {
+    "name": "lessa:teacher:board_presented",
+    "ms": 8284
+  },
+  {
+    "name": "lessa:teacher:board_frame_completed",
+    "ms": 8339
+  },
+  {
+    "name": "lessa:teacher:board_received",
+    "ms": 8550
+  },
+  {
+    "name": "lessa:teacher:board_presented",
+    "ms": 8550
+  },
+  {
+    "name": "lessa:teacher:board_frame_completed",
+    "ms": 8594
+  },
+  {
+    "name": "lessa:teacher:board_received",
+    "ms": 8837
+  },
+  {
+    "name": "lessa:teacher:board_presented",
+    "ms": 8838
+  },
+  {
+    "name": "lessa:teacher:board_frame_completed",
+    "ms": 8889
+  },
+  {
+    "name": "lessa:teacher:board_received",
+    "ms": 9061
+  },
+  {
+    "name": "lessa:teacher:board_presented",
+    "ms": 9061
+  },
+  {
+    "name": "lessa:teacher:board_frame_completed",
+    "ms": 9109
+  },
+  {
+    "name": "lessa:teacher:first_caption",
+    "ms": 9410
+  },
+  {
+    "name": "lessa:teacher:turn_complete_received",
+    "ms": 9482
+  }
+]

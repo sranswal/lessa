@@ -102,6 +102,7 @@ class PresentationTimeline {
   PresentationCue signal(PresentationSignal signal) {
     if (signal == PresentationSignal.interrupted) {
       _epoch++;
+      _board.clear();
       cancelMotions();
     }
     return _cue(signal);
@@ -112,7 +113,7 @@ class PresentationTimeline {
   }
 
   /// Applies the next server operation using the existing revision gate and
-  /// renderer model. An obsolete operation still commits but emits no cue.
+  /// renderer model. Cancelled queued operations never reach the renderer.
   PresentationCue? applyNextBoard(
     List<BoardItem> items,
     BoardRevision revision,

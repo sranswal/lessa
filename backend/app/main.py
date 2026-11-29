@@ -137,16 +137,35 @@ async def serve_demo(ws: WebSocket, lock: asyncio.Lock, teaching: TeachingSessio
     revision = run.board['revision'] if run else 0
     scenario = SCENARIOS.get(topic)
     guided_question = None
+    delivery = None
+    last_turn = 0
     saved_check = next((check for check in reversed(run.context.get('checks', []))
                         if check['outcome'] == 'incorrect'), None) if run else None
     while True:
-        event = await receive_event(ws, lock)
+        try:
+            event = await receive_event(ws, lock)
+        except BaseException:
+            if delivery is not None:
+                delivery.cancel()
+                await asyncio.gather(delivery, return_exceptions=True)
+            raise
         match event.get('type'):
             case 'user_text':
                 text = event.get('text')
                 if not isinstance(text, str) or not text.strip() or len(text) > 1500:
                     await send_safe(ws, lock, {'type': 'error', 'message': 'Expected a question of 1–1500 characters'})
                     continue
+                owner = event.get('turn_id')
+                if owner is not None and (type(owner) is not int or owner <= last_turn):
+                    await send_safe(ws, lock, {'type': 'error', 'message': 'Expected an increasing integer turn_id'})
+                    continue
+                if delivery is not None:
+                    delivery.cancel()
+                    await asyncio.gather(delivery, return_exceptions=True)
+                if owner is not None:
+                    last_turn = owner
+                    await send_safe(ws, lock, {'type': 'turn_started', 'turn_id': owner,
+                                              'board': run.board if run else None})
                 teaching.observe(text)
                 is_guided = run and text.strip() == learner.GUIDED_REQUEST and run.refresh_learner()
                 guided_answer = None
@@ -244,17 +263,24 @@ async def serve_demo(ws: WebSocket, lock: asyncio.Lock, teaching: TeachingSessio
                     run.student = text
                     run.tutor = payloads[-2]['text']
                     run.finish_turn(teaching)
-                for payload in prefix + payloads:
-                    if payload['type'] == 'turn_complete' and teaching.visible:
-                        await send_safe(ws, lock, teaching_snapshot(teaching, run))
-                    await send_safe(ws, lock, payload)
-                    if payload['type'] == 'whiteboard':
-                        await asyncio.sleep(0.28)
+                snapshot = teaching_snapshot(teaching, run) if teaching.visible else None
+                async def deliver(events, state, turn):
+                    metadata = {'turn_id': turn} if turn is not None else {}
+                    for payload in events:
+                        if payload['type'] == 'turn_complete' and state:
+                            await send_safe(ws, lock, {**state, **metadata})
+                        await send_safe(ws, lock, {**payload, **metadata})
+                        if payload['type'] == 'whiteboard':
+                            await asyncio.sleep(0.28)
+                delivery = asyncio.create_task(deliver(prefix + payloads, snapshot, owner))
             case 'audio_chunk' | 'audio_end':
                 await send_safe(ws, lock, {'type': 'error', 'message': 'Demo mode supports typed questions only. Set DEMO_MODE=false and add GEMINI_API_KEY for live voice.'})
             case 'ping':
                 await send_safe(ws, lock, {'type': 'pong'})
             case 'end_lesson' if run:
+                if delivery is not None:
+                    delivery.cancel()
+                    await asyncio.gather(delivery, return_exceptions=True)
                 run.requested_end = True
                 return
             case _:
@@ -587,6 +613,11 @@ async def gemini_text_turn(client, teaching, run, board, text, send_board):
 
 
 async def serve_chat(ws, lock, teaching, run, is_demo):
+    owner = None
+    last_turn = 0
+
+    async def send_turn(payload):
+        await send_safe(ws, lock, {**payload, **({'turn_id': owner} if owner is not None else {})})
     client = None
     if not is_demo:
         from google import genai
@@ -598,7 +629,7 @@ async def serve_chat(ws, lock, teaching, run, is_demo):
         client = genai.Client(api_key=key)
     board = LiveBoard(run)
     async def send_board(payload):
-        await send_safe(ws, lock, payload)
+        await send_turn(payload)
 
     await ready(ws, lock, teaching, 'demo' if is_demo else 'gemini', run)
     try:
@@ -614,8 +645,15 @@ async def serve_chat(ws, lock, teaching, run, is_demo):
             if kind != 'user_text' or not isinstance(text, str) or not text.strip() or len(text) > 1500:
                 await send_safe(ws, lock, {'type': 'error', 'message': 'Enter 1–1500 characters in Chat Mode.'})
                 continue
+            owner = event.get('turn_id')
+            if owner is not None and (type(owner) is not int or owner <= last_turn):
+                await send_safe(ws, lock, {'type': 'error', 'message': 'Expected an increasing integer turn_id'})
+                continue
+            if owner is not None:
+                last_turn = owner
+                await send_turn({'type': 'turn_started', 'board': run.board})
             run.student = text.strip()
-            await send_safe(ws, lock, {'type': 'thinking'})
+            await send_turn({'type': 'thinking'})
             try:
                 if client:
                     async with asyncio.timeout(45):
@@ -661,7 +699,7 @@ async def serve_chat(ws, lock, teaching, run, is_demo):
                         await send_board(payload)
                 run.tutor = reply
                 run.finish_turn(teaching)
-                await send_safe(ws, lock, {'type': 'assistant_transcript', 'text': reply})
+                await send_turn({'type': 'assistant_transcript', 'text': reply})
             except Exception as exc:
                 log.info('Chat turn failed (%s)', type(exc).__name__)
                 run.finish_turn(teaching, interrupted=True)
@@ -669,7 +707,7 @@ async def serve_chat(ws, lock, teaching, run, is_demo):
                     await send_safe(ws, lock, {'type': 'error', 'message': 'Gemini could not complete this turn. Try again or reopen the class to sync the board.'})
                 else:
                     await send_safe(ws, lock, {'type': 'error', 'message': 'Demo could not complete this example.'})
-            await send_safe(ws, lock, {'type': 'turn_complete'})
+            await send_turn({'type': 'turn_complete'})
     finally:
         if client:
             await client.aio.aclose()

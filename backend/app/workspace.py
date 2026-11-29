@@ -868,6 +868,8 @@ class LessonRun:
                 conn.execute('INSERT INTO board_events VALUES (?,?,?)',
                              (self.thread_id, event['revision'], json.dumps(event)))
             conn.execute(f'UPDATE threads SET updated_at={NOW} WHERE id=?', (self.thread_id,))
+            committed_board = board_document(conn, self.thread_id)
+        self.board = committed_board
 
     def finish_turn(self, teaching, *, interrupted=False):
         student = self.student or self.spoken

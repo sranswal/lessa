@@ -102,6 +102,8 @@ class _LessonPageState extends State<LessonPage>
   final _board = <BoardItem>[];
   final _boardRevision = BoardRevision();
   final _lessonTimeline = PresentationTimeline();
+  int _presentationTurn = 0;
+  bool _presentationComplete = false;
   late final Ticker _inkTicker = createTicker((_) {
     setState(_lessonTimeline.settleMotions);
     if (_lessonTimeline.motions.isEmpty) {
@@ -792,12 +794,20 @@ class _LessonPageState extends State<LessonPage>
 
   void _receive(Map<String, dynamic> event) {
     if (!_usable) return;
+    if (event['turn_id'] case final int owner) {
+      if (owner != _presentationTurn || _presentationComplete) return;
+    }
     if (_ending != null && event['type'] != 'lesson_ended') return;
     if (!_connected &&
         !['connected', 'error', 'lesson_ended'].contains(event['type'])) {
       return;
     }
     switch (event['type']) {
+      case 'turn_started':
+        if (event['board'] != null) {
+          setState(() => _restoreBoard(event['board']));
+        }
+        markTeacherTiming('turn_started');
       case 'connected':
         setState(() {
           if (event['teacher'] case final Json teacher) {
@@ -836,6 +846,7 @@ class _LessonPageState extends State<LessonPage>
           });
         }
       case 'whiteboard':
+        markTeacherTiming('board_received');
         _queueBoardUpdate(event);
         _debug('whiteboard event received');
         return;
@@ -913,6 +924,8 @@ class _LessonPageState extends State<LessonPage>
           }
         });
       case 'turn_complete':
+        markTeacherTiming('turn_complete_received');
+        _presentationComplete = true;
         _commitPendingBoard();
         if (_submittedDraft case final draft? when _composer.text == draft) {
           _composer.clear();
@@ -977,7 +990,7 @@ class _LessonPageState extends State<LessonPage>
     _boardTimer = null;
     if (!_usable || !_connected) return;
     if (!_lessonTimeline.hasBoardSteps) {
-      if (_demo && _state == LessonState.thinking && _teacherClosed) {
+      if (_demo && _presentationComplete && _state == LessonState.thinking && _teacherClosed) {
         setState(() => _state = _idle);
       }
       return;
@@ -1004,6 +1017,12 @@ class _LessonPageState extends State<LessonPage>
       }
     });
     if (cue case final applied?) {
+      final owner = _presentationTurn;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_usable && _connected && owner == _presentationTurn) {
+          markTeacherTiming('board_frame_completed');
+        }
+      });
       if (applied.motion != null && !_inkTicker.isActive) _inkTicker.start();
       _recordPresentation(applied);
       _present(
@@ -1047,8 +1066,9 @@ class _LessonPageState extends State<LessonPage>
   }
 
   void _sendQuestion() {
-    if (!_connected || _busy || _submittedDraft != null) return;
+    if (!_connected || _busy || (_submittedDraft != null && !_demo)) return;
     final draft = _composer.text;
+    if (_submittedDraft == draft) return;
     if (draft.trim().isEmpty) {
       _showError('Enter a question before sending.');
       return;
@@ -1065,13 +1085,24 @@ class _LessonPageState extends State<LessonPage>
   bool _submitQuestion(String text) {
     if (!_connected ||
         _busy ||
-        (_chat && _state == LessonState.thinking) ||
+        (_chat && !_demo && _state == LessonState.thinking) ||
         text.isEmpty) {
       return false;
     }
     if (text.runes.length > 1500) {
       _showError('Keep questions to 1,500 characters.');
       return false;
+    }
+    if (_demo) {
+      markTeacherTiming('interruption_requested');
+      _cancelBoardUpdates();
+      _audio.cancel();
+      _liveTeacher?.interrupt();
+      _videoTurn = _voiceTurn = _skipAudioTurn = false;
+      _presentationTurn++;
+      _presentationComplete = false;
+      _teacher = '';
+      markTeacherTiming('presentation_cancelled');
     }
     setState(() {
       _student = text;
@@ -1080,7 +1111,9 @@ class _LessonPageState extends State<LessonPage>
       _state = _speaking ? LessonState.speaking : LessonState.thinking;
     });
     _present();
-    _socket.send({'type': 'user_text', 'text': text});
+    markTeacherTiming('student_input_sent');
+    _socket.send({'type': 'user_text', 'text': text,
+      if (_demo) 'turn_id': _presentationTurn});
     return true;
   }
 
@@ -1725,8 +1758,8 @@ class _LessonPageState extends State<LessonPage>
             IconButton.filled(
               onPressed:
                   _busy ||
-                      (_chat && _state == LessonState.thinking) ||
-                      _submittedDraft != null
+                      (_chat && !_demo && _state == LessonState.thinking) ||
+                      (!_demo && _submittedDraft != null)
                   ? null
                   : _sendQuestion,
               tooltip: 'Send question',

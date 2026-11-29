@@ -1,11 +1,127 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { join } from "node:path";
+import { writeFile } from "node:fs/promises";
 
 test.skip(process.env.LESSA_TEST_IDENTITY !== "true", "Requires loopback identity fixture launcher.");
 const origin = "http://127.0.0.1:18765";
 const password = "synthetic-browser-password";
 const nextPassword = "synthetic-browser-reset";
 const headers = { Origin: origin };
+
+for (const topic of [{ id: 'pythagoras', name: 'Pythagoras', description: /Right triangle\. a = 3/ },
+  { id: 'linear', name: 'linear functions', description: /slope/i }]) {
+test(`rendered ${topic.id} classroom draws, interrupts, checks understanding and restores`, async ({ page }, info) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  const providerRequests: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', request => {
+    if (/generativelanguage|liveavatar|heygen/i.test(request.url())) providerRequests.push(request.url());
+  });
+  const screenshot = (name: string) => capture(page, info, topic.id === 'linear' ? `linear-${name}` : name);
+  await register(page, info, 'Presentation learner', `presentation-${Date.now()}@fixture.test`, false);
+  const created = await page.request.post('/api/threads', { headers, data: { topic_id: topic.id } });
+  expect(created.ok()).toBeTruthy();
+  const thread = await created.json();
+  await page.goto('/app/?teacherDiagnostics=1');
+  await enableFlutterAccessibility(page);
+  await tapFlutter(page, 'Continue lesson');
+  const events: { type: string; action?: string; turn_id?: number }[] = [];
+  page.on('websocket', socket => socket.on('framereceived', ({ payload }) => {
+    if (typeof payload === 'string') events.push(JSON.parse(payload));
+  }));
+  await tapFlutter(page, 'Start scripted demo');
+  await expect.poll(() => events.some(event => event.type === 'connected')).toBe(true);
+  const ask = async (text: string) => {
+    await page.getByRole('textbox', { name: 'Type a question' }).click({ force: true });
+    await page.keyboard.press('Control+A');
+    await page.keyboard.type(text);
+    await page.keyboard.press('Enter');
+  };
+  await ask(`Explain ${topic.name}`);
+  await expect.poll(() => events.some(event => event.type === 'whiteboard'), { intervals: [10] }).toBe(true);
+  await screenshot('partial-diagram');
+  await tapFlutter(page, 'Explain simpler');
+  await screenshot('interrupted-presentation');
+  await expect.poll(() => events.some(event => event.type === 'turn_complete' && event.turn_id === 2), { timeout: 10000 }).toBe(true);
+  await expect(page.getByText(topic.description).first()).toBeVisible();
+  await screenshot('completed-explanation');
+  await ask('Test my understanding');
+  await expect.poll(() => events.some(event => event.type === 'turn_complete' && event.turn_id === 3)).toBe(true);
+  await screenshot('knowledge-check');
+  await ask('1');
+  await expect.poll(() => events.some(event => event.type === 'turn_complete' && event.turn_id === 4)).toBe(true);
+  const saved = await (await page.request.get(`/api/threads/${thread.id}`)).json();
+  expect(saved.board.revision).toBeGreaterThan(0);
+  const marks = await page.evaluate(() => performance.getEntriesByType('mark')
+    .filter(entry => entry.name.startsWith('lessa:teacher:')).map(entry => ({ name: entry.name, ms: Math.round(entry.startTime) })));
+  console.log('Rendered presentation marks', topic.id, marks);
+  await info.attach('presentation-timing', { body: JSON.stringify(marks, null, 2), contentType: 'application/json' });
+  if (process.env.LESSA_SCREENSHOT_DIR) await writeFile(join(process.env.LESSA_SCREENSHOT_DIR, `${topic.id}-timing.json`), JSON.stringify(marks, null, 2));
+  await page.reload();
+  await enableFlutterAccessibility(page);
+  await tapFlutter(page, 'Continue lesson');
+  await expect(page.getByRole('heading', { name: 'Whiteboard', exact: true })).toBeVisible();
+  await screenshot('restored-classroom');
+  const restored = await (await page.request.get(`/api/threads/${thread.id}`)).json();
+  expect(restored.board).toEqual(saved.board);
+  expect(restored.messages).toEqual(saved.messages);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('heading', { name: 'Whiteboard', exact: true })).toBeVisible();
+  await screenshot('restored-classroom-mobile');
+  expect(errors).toEqual([]);
+  expect(providerRequests).toEqual([]);
+});
+}
+
+test('scripted triangle and linear turns cancel obsolete delivery', async ({ page }, info) => {
+  test.setTimeout(90_000);
+  await register(page, info, 'Scenario learner', `scenario-${Date.now()}@fixture.test`, false);
+  const threads = [];
+  for (const topic_id of ['pythagoras', 'linear']) {
+    const response = await page.request.post('/api/threads', { headers, data: { topic_id } });
+    expect(response.ok()).toBeTruthy();
+    threads.push((await response.json()).id);
+  }
+  const results = await page.evaluate(async (ids) => {
+    const outcomes = [];
+    for (const [index, topic] of ['Pythagorean theorem', 'Linear functions'].entries()) {
+      const frames: Record<string, any>[] = [];
+      const socket = new WebSocket(`ws://${location.host}/ws/lesson?topic=${encodeURIComponent(topic)}&mode=demo&thread_id=${ids[index]}`, ['lessa.v1']);
+      socket.onmessage = ({ data }) => frames.push({ ...JSON.parse(data), measuredAt: performance.now() });
+      const until = async (predicate: () => boolean) => {
+        const end = performance.now() + 10000;
+        while (!predicate()) {
+          if (performance.now() > end) throw new Error('Scenario timed out');
+          await new Promise(resolve => setTimeout(resolve, 10));
+        }
+      };
+      await until(() => frames.some(frame => frame.type === 'connected'));
+      const start = performance.now();
+      socket.send(JSON.stringify({ type: 'user_text', text: 'Explain this', turn_id: 1 }));
+      await until(() => frames.some(frame => frame.type === 'whiteboard'));
+      socket.send(JSON.stringify({ type: 'user_text', text: 'I am confused, explain simpler', turn_id: 2 }));
+      await until(() => frames.some(frame => frame.type === 'turn_complete' && frame.turn_id === 2));
+      const boundary = frames.findIndex(frame => frame.type === 'turn_started' && frame.turn_id === 2);
+      if (frames[boundary].board.revision < 1) throw new Error('Replacement received an obsolete board snapshot');
+      if (frames.slice(boundary).some(frame => frame.turn_id === 1)) throw new Error('Obsolete turn escaped cancellation');
+      socket.send(JSON.stringify({ type: 'user_text', text: 'Test my understanding', turn_id: 3 }));
+      await until(() => frames.some(frame => frame.type === 'turn_complete' && frame.turn_id === 3));
+      socket.send(JSON.stringify({ type: 'user_text', text: '1', turn_id: 4 }));
+      await until(() => frames.some(frame => frame.type === 'turn_complete' && frame.turn_id === 4));
+      socket.send(JSON.stringify({ type: 'user_text', text: 'Duplicate', turn_id: 4 }));
+      await until(() => frames.some(frame => frame.type === 'error'));
+      outcomes.push({ topic, firstBoardMs: frames.find(frame => frame.type === 'whiteboard')!.measuredAt - start,
+        cancelled: true, turns: frames.filter(frame => frame.type === 'turn_complete').map(frame => frame.turn_id) });
+      socket.close();
+    }
+    return outcomes;
+  }, threads);
+  expect(results).toHaveLength(2);
+  for (const result of results) expect(result.turns).toEqual([2, 3, 4]);
+  console.log('Scripted browser protocol timings', results);
+});
 
 async function capture(page: Page, info: TestInfo, name: string) {
   const target = process.env.LESSA_SCREENSHOT_DIR;
@@ -189,6 +305,16 @@ test("isolated browser accounts onboard, restore a lesson, recover and delete", 
     await a.keyboard.press("Enter");
     await expect.poll(() => lessonEvents).toContain("turn_complete");
     expect(lessonEvents).toContain("whiteboard");
+    await a.evaluate(() => {
+      const socket = (window as Window & { lastLessonSocket?: WebSocket }).lastLessonSocket!;
+      for (const event of [
+        { type: 'whiteboard', version: 1, action: 'heading', id: 'stale-heading', text: 'Obsolete explanation', revision: 99999, turn_id: 0 },
+        { type: 'assistant_transcript', text: 'Obsolete caption', turn_id: 0 },
+        { type: 'turn_complete', turn_id: 0 },
+      ]) socket.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(event) }));
+    });
+    await expect(a.getByText('Obsolete explanation', { exact: true })).toHaveCount(0);
+    await expect(a.getByText('Obsolete caption', { exact: true })).toHaveCount(0);
     await capture(a, info, "scripted-classroom");
     const savedBeforeDrop = await (await a.request.get(`/api/threads/${classData.id}`)).json();
     expect(savedBeforeDrop.messages).toEqual(expect.arrayContaining([
