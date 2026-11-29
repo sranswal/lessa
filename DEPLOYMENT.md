@@ -76,3 +76,6 @@ denial, Secure HttpOnly cookies, cross-origin write denial, authenticated
 WSS and a graceful shutdown before enabling account entry. Roll back by
 restoring the previous verified archive and worker configuration. Review database
 compatibility separately before any schema migration.
+
+Use the [Sprint 06 staging rehearsal](docs/STAGING_ACCEPTANCE.md) to configure
+tester access, rehearse the HTTPS/WSS topology and record hosted acceptance.

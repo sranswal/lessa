@@ -4,6 +4,18 @@ Use the dedicated project with the already initialized private `lessa` schema. K
 
 ## Certificate and role setup
 
+Use [the read-only preflight](runtime_preflight.sql) before any hosted mutation.
+Connect using an approved owner service with verify-full and the dashboard CA.
+Run `psql -X -v ON_ERROR_STOP=1 -f docs/runtime_preflight.sql` using protected
+libpq service and password files. Check current TLS, application object ownership,
+RLS, and whether the candidate role already exists. Check the dashboard separately
+for Data API schema exposure. Use the same read-only probe with the candidate
+login afterward. Review effective schema grants inherited via PUBLIC as well as
+direct grants. Treat permanent CREATE in any other schema, unexpected memberships,
+ownership, bypass rights, application marker writes or browser privileges as
+acceptance failures and stop for separate review. Verify the credential column
+grants separately because table privilege checks omit column-only grants.
+
 1. Open **Supabase Dashboard → Database Settings → SSL Configuration → Download certificate** for this project. Store the public CA file in a deployment trust bundle or outside the checkout. Keep the direct endpoint currently configured. Use its hostname in the connection string.
 2. Add `sslmode=verify-full` and `sslrootcert=<absolute path to project CA>` to the owner connection. Use an appropriately escaped URI or libpq keyword DSN. With this DSN, verify `SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()` returns true. Also test failure with the wrong CA. Do not upload or print the DSN.
 3. Review [runtime_role.sql](../backend/runtime_role.sql). With the verified owner connection supplied via protected libpq configuration, run `psql --single-transaction --set=ON_ERROR_STOP=1 --file=backend/runtime_role.sql` from the repository root. The SQL deliberately fails if the name is already in use. It creates a NOLOGIN role and uses explicit table and identity-sequence grants. It does not grant Supabase schema privileges or change any browser role.
@@ -65,3 +77,23 @@ Run a read-only connection with the real hostname first, then verify that an unr
 CA and an intentionally mismatched hostname fail. An IPv4-only host can be evaluated
 with the **Session pooler** URL at port 5432 and its project-qualified username.
 Preserve both certificate checks with its own dashboard-supplied hostname.
+
+### Exact hosted approval scope
+
+Approve the committed runtime_role.sql as a single owner transaction, followed
+by `\\password lessa_runtime` over the verified owner connection and
+`ALTER ROLE lessa_runtime LOGIN;`. Keep the runtime DSN in a separate candidate
+secret until the login and TLS checks pass. Approve `ALTER ROLE lessa_runtime NOLOGIN;`
+as the rollback of new logins and stop the candidate worker if acceptance fails.
+Existing connections must be drained by stopping the worker. Review any further
+cleanup separately. Keep the current application credentials in place throughout
+preflight. Any schema repair or Supabase-managed privilege change requires its own
+review and approval.
+
+To prove hostname validation, repeat the verify-full connect with a fresh resolved
+address supplied as libpq hostaddr and a nonmatching hostname supplied as host.
+Use the same endpoint, user and trusted CA. Require a certificate name error,
+not a DNS or routing failure. For trust validation use a valid unrelated CA file
+with the correct hostname and require a certificate verification failure. Record
+only outcomes and sanitized error categories. Retest the correct configuration
+before the acceptance worker starts.
