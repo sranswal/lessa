@@ -2,6 +2,8 @@
 
 29 November 2026 IST. Baseline 7059c6f. Development branch
 feature/classroom-presentation-reliability. Hosted acceptance remains pending.
+Implementation, tests and captured evidence: commit
+`54462428af46e87bb78120fb02230a40996d53b1` (`fix: coordinate classroom turns and cancel stale presentation`).
 
 ## Ownership and cancellation
 
