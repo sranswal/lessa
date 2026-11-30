@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+const origin = process.env.LESSA_TEST_ORIGIN ?? "http://127.0.0.1:18765";
 
 test("public navigation, routes, and account availability survive reload", async ({ page }) => {
   const failedAssets: string[] = [];
@@ -22,7 +23,7 @@ test("autoplay, pause, manual steps, and replay stay local", async ({ page }) =>
   const unexpected: string[] = [];
   await page.route("**/*", (route) => {
     const url = new URL(route.request().url());
-    if (url.origin !== "http://127.0.0.1:18765" || /^\/(api|ws)\b/.test(url.pathname)) {
+    if (url.origin !== origin || /^\/(api|ws)\b/.test(url.pathname)) {
       unexpected.push(url.pathname);
       return route.abort();
     }
@@ -87,7 +88,7 @@ test("reduced motion and mobile branching", async ({ page }) => {
 test("the lesson transcript and account entry work without JavaScript", async ({ browser }) => {
   const page = await browser.newPage({ javaScriptEnabled: false });
   try {
-    await page.goto("http://127.0.0.1:18765/demo/");
+    await page.goto(`${origin}/demo/`);
     await page.keyboard.press("Tab");
     const skip = page.getByRole("link", { name: "Skip to content" });
     await expect(skip).toBeFocused();

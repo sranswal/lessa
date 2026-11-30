@@ -41,7 +41,7 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
   List<Json> _catalog = [];
   List<Json> _threads = [];
   String? _error;
-  bool _busy = true;
+  bool _busy = false;
   bool _identityConfigured = false;
   String _page = 'Subjects';
   String? _selectedSubjectId;
@@ -134,6 +134,7 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
   }
 
   Future<void> _run(Future<void> Function() action) async {
+    if (_busy) return;
     setState(() {
       _busy = true;
       _error = null;

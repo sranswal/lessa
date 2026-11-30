@@ -5,6 +5,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 class LessonSocket {
   WebSocketChannel? _channel;
   StreamSubscription<dynamic>? _subscription;
+  int _generation = 0;
   bool get isOpen => _channel != null;
   final void Function(Map<String, dynamic>) onEvent;
   final void Function(String) onError;
@@ -25,7 +26,10 @@ class LessonSocket {
     required String? token,
     required String interaction,
   }) async {
-    await close();
+    final closing = close();
+    final generation = _generation;
+    await closing;
+    if (generation != _generation) return;
     final base = Uri.parse(baseUrl);
     final uri = base.replace(
       queryParameters: {
@@ -65,6 +69,7 @@ class LessonSocket {
     try {
       await channel.ready.timeout(const Duration(seconds: 10));
     } catch (_) {
+      if (generation != _generation) return;
       unawaited(close());
       rethrow;
     }
@@ -74,6 +79,7 @@ class LessonSocket {
       _channel?.sink.add(jsonEncode(event));
 
   Future<void> close() async {
+    _generation++;
     final subscription = _subscription;
     _subscription = null;
     final channel = _channel;

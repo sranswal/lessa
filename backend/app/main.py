@@ -303,6 +303,7 @@ class LiveBoard:
         self.items: dict[str, str] = run.board_items() if run else {}
         self.revision = run.board['revision'] if run else 0
         self.call_results: dict[str, dict] = {}
+        self.cancelled_response = False
 
     def free_id(self, base, reuse_kind=None):
         candidate = base
@@ -342,13 +343,36 @@ class LiveBoard:
 async def handle_response(ws: WebSocket, lock: asyncio.Lock, session, response, board=None, teaching=None, run=None):
     from google.genai import types
     content = response.server_content
-    if content:
-        if content.input_transcription and content.input_transcription.text:
+    # Learner speech remains valid even while obsolete teacher output is draining.
+    if content and content.input_transcription and content.input_transcription.text:
+        if run:
+            run.spoken = (run.spoken + content.input_transcription.text)[:12000]
+        if teaching is not None:
+            teaching.speech = (teaching.speech + content.input_transcription.text)[:500]
+        await send_safe(ws, lock, {'type': 'student_transcript', 'text': content.input_transcription.text})
+    # A provider interruption cancels the entire response, including tools and
+    # transcript fragments delivered alongside or after the interruption.
+    # Gemini has no application turn ID here; its turn_complete is the boundary.
+    if content and content.interrupted:
+        if board is not None:
+            board.cancelled_response = True
+        if run:
+            run.tutor = ''
+        await send_safe(ws, lock, {'type': 'interrupted'})
+    if (content and content.interrupted) or (board is not None and board.cancelled_response):
+        if content and content.turn_complete:
             if run:
-                run.spoken = (run.spoken + content.input_transcription.text)[:12000]
-            if teaching is not None:
-                teaching.speech = (teaching.speech + content.input_transcription.text)[:500]
-            await send_safe(ws, lock, {'type': 'student_transcript', 'text': content.input_transcription.text})
+                run.finish_turn(teaching, interrupted=True)
+            if board is not None:
+                board.cancelled_response = False
+        if response.tool_call:
+            await session.send_tool_response(function_responses=[
+                types.FunctionResponse(id=call.id, name=call.name,
+                                       response={'ok': False, 'error': 'Response cancelled'})
+                for call in response.tool_call.function_calls or []
+            ])
+        return
+    if content:
         if teaching is not None and (
             (content.input_transcription and content.input_transcription.finished)
             or content.output_transcription or content.turn_complete
@@ -360,11 +384,6 @@ async def handle_response(ws: WebSocket, lock: asyncio.Lock, session, response, 
             if run:
                 run.tutor = (run.tutor + content.output_transcription.text)[:12000]
             await send_safe(ws, lock, {'type': 'assistant_transcript', 'text': content.output_transcription.text})
-        if content.interrupted:
-            if run:
-                run.tutor = ''
-            log.info('Gemini interrupted playback')
-            await send_safe(ws, lock, {'type': 'interrupted'})
         if content.model_turn and not content.interrupted:
             for part in content.model_turn.parts or []:
                 if part.inline_data and part.inline_data.data:
@@ -541,6 +560,9 @@ async def serve_gemini(ws: WebSocket, lock: asyncio.Lock, teaching: TeachingSess
                 while True:
                     async for response in session.receive():
                         await handle_response(ws, lock, session, response, board, teaching, run)
+                    # The SDK may end an interrupted receive iterator without a
+                    # separate terminal packet. Its end is also a turn boundary.
+                    board.cancelled_response = False
 
             tasks = [asyncio.create_task(client_to_gemini()), asyncio.create_task(gemini_to_client())]
             try:

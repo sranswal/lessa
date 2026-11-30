@@ -1,5 +1,8 @@
 # Classroom presentation reliability
 
+The [recovery closure record](CLASSROOM_RECOVERY.md) updates this baseline with
+30 November 2026 process-restart, subject-switching and accessibility evidence.
+
 29 November 2026 IST. Baseline 7059c6f. Development branch
 feature/classroom-presentation-reliability. Hosted acceptance remains pending.
 Implementation, tests and captured evidence: commit

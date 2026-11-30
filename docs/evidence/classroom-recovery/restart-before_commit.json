@@ -1,0 +1,8 @@
+{
+  "point": "before_commit",
+  "restartToInteractionMs": 3985,
+  "baselineRevision": 6,
+  "restoredRevision": 6,
+  "savedMessages": 2,
+  "browser": "158.0.8127.37"
+}

@@ -1140,8 +1140,10 @@ class _LessonPageState extends State<LessonPage>
       automaticallyImplyLeading: false,
       title: Row(
         children: [
-          const LessaMark(width: 122),
-          const SizedBox(width: 14),
+          if (MediaQuery.sizeOf(context).width >= 480) ...[
+            const LessaMark(width: 122),
+            const SizedBox(width: 14),
+          ],
           Flexible(
             child: Text(
               _connected ? _teaching?.topic ?? _topic : _topic,
@@ -1509,12 +1511,12 @@ class _LessonPageState extends State<LessonPage>
               size: _speaking ? 20 : 10,
             ),
             const SizedBox(width: 8),
-            Text(
+            Expanded(child: Text(
               _chat && _state == LessonState.listening
                   ? 'Ready for a question'
                   : _state.label,
               style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
+            )),
           ],
         ),
       ),

@@ -60,6 +60,9 @@ test('interrupt mutes locally, discards queued speech and ignores stale provider
     player.interrupt();
     const interrupt = commands.at(-1);
     assert.equal(interrupt.type, 'agent.interrupt');
+    const commandCount = commands.length;
+    player.interrupt();
+    assert.equal(commands.length, commandCount);
     assert.equal(player.video.muted, true);
     player.receive(JSON.stringify({type: 'agent.speak_started', source_event_id: first}));
     assert.equal(player.video.muted, true);
@@ -69,6 +72,10 @@ test('interrupt mutes locally, discards queued speech and ignores stale provider
     assert.equal(commands.at(-1).type, 'agent.speak');
     assert.notEqual(commands.at(-1).event_id, first);
     assert.equal(Buffer.from(commands.at(-1).audio, 'base64').length, 28800);
+    const fresh = commands.at(-1).event_id;
+    player.receive(JSON.stringify({type: 'agent.speak_started', source_event_id: fresh}));
+    player.receive(JSON.stringify({type: 'agent.speak_ended', source_event_id: first}));
+    assert.equal(player.video.muted, false);
     player.setMuted(true);
     player.append(audio(28800));
     assert.equal(player.size, 0);
