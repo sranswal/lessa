@@ -4,6 +4,9 @@
 `d16b232`. This extends [classroom reliability](CLASSROOM_RELIABILITY.md).
 All accounts, databases and lesson content used for acceptance were synthetic.
 Existing untracked workspace files and assets were preserved.
+Verified implementation and evidence commit:
+`1049a9d9a4083c96e9c7fa57e0017c4bfa78d093`
+(`fix: close classroom recovery and cancellation gaps`).
 
 ## Implementation and review
 
