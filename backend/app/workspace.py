@@ -753,6 +753,34 @@ def subject_learning_context(conn, student_id, subject_id):
     return {'recent_checks': checks, 'recent_mastery': mastery}
 
 
+def lesson_recap(conn, thread, learning):
+    """Bounded saved evidence, without generating or persisting a chat turn."""
+    messages = [dict(row) for row in conn.execute(
+        'SELECT id,role,text FROM messages WHERE thread_id=? ORDER BY id DESC LIMIT 6',
+        (thread['id'],))]
+    if not any(m['role'] == 'student' for m in messages):
+        return None
+    excerpts = []
+    for role, label in (('student', 'You last asked'), ('tutor', 'Saved teacher response')):
+        message = next((m for m in messages if m['role'] == role), None)
+        if message:
+            text = message['text'].strip()
+            excerpts.append({'message_id': message['id'], 'label': label,
+                             'text': text[:240] + ('…' if len(text) > 240 else '')})
+    checks = [dict(row) for row in conn.execute("""
+        SELECT ca.question,ca.outcome FROM check_attempts ca
+        JOIN lesson_runs r ON r.id=ca.run_id
+        WHERE r.thread_id=? ORDER BY r.rowid DESC,ca.ordinal DESC LIMIT 1
+    """, (thread['id'],))]
+    decision = (learning or {}).get('decision')
+    evidence = (learning or {}).get('evidence', [])
+    return {'version': 1, 'excerpts': excerpts, 'checks': checks,
+            'pending_reply': messages[0]['role'] == 'student',
+            'assessment': evidence[0] if evidence else None,
+            'recommendation': decision,
+            'practice_concept_id': decision['concept_id'] if decision and (learning or {}).get('question') else None}
+
+
 @router.get('/threads/{thread_id}')
 def get_thread(thread_id: str, student=Depends(current_student)):
     with db() as conn:
@@ -764,17 +792,18 @@ def get_thread(thread_id: str, student=Depends(current_student)):
             'SELECT id,mode,started_at,ended_at,summary FROM lesson_runs WHERE thread_id=? ORDER BY rowid DESC',
             (thread_id,)
         )
+        learning = (
+            subject_learning_context(conn, student['id'], thread['subject_id'])
+            if thread['topic_id'] is None else
+            learner.thread_context(conn, student['id'], thread['topic_id'],
+                                   thread['chapter_id'], thread['concept_id'])
+        )
         return {**thread, 'teacher': subject_teacher(conn, thread['subject_id']).public(),
                 'messages': [dict(m) for m in messages],
                 'demo_mode': bool(student.get('managed')) or os.getenv('DEMO_MODE', 'true').lower() == 'true',
                 'context': previous_context(conn, thread_id), 'runs': [dict(r) for r in runs],
                 'board': board_document(conn, thread_id),
-                'learner': (
-                    subject_learning_context(conn, student['id'], thread['subject_id'])
-                    if thread['topic_id'] is None else
-                    learner.thread_context(conn, student['id'], thread['topic_id'],
-                                           thread['chapter_id'], thread['concept_id'])
-                )}
+                'learner': learning, 'recap': lesson_recap(conn, thread, learning)}
 
 
 @router.get('/threads/{thread_id}/board')

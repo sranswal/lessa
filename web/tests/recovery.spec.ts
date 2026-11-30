@@ -3,7 +3,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdtemp, readFile, writeFile, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
-import { register, enableFlutterAccessibility, tapFlutter, capture } from './classroom_helpers';
+import { register, enableFlutterAccessibility, tapFlutter, capture, playLesson } from './classroom_helpers';
 
 test.skip(process.env.LESSA_RECOVERY_TEST !== 'true', 'Owns a disposable local backend process.');
 const repo = resolve(__dirname, '../..');
@@ -28,9 +28,14 @@ async function stop() {
   await new Promise<void>(resolve => { server.once('exit', () => resolve()); server.kill('SIGKILL'); });
 }
 async function ask(page: Page, text: string) {
-  await page.getByRole('textbox', { name: 'Type a question' }).click({ force: true });
+  const composer = page.getByRole('textbox', { name: 'Type a question' });
+  await expect(async () => {
+    await composer.click({ force: true });
+    await expect(composer).toBeFocused();
+  }).toPass({ timeout: 5000 });
   await page.keyboard.press('Control+A');
   await page.keyboard.type(text);
+  await expect(composer).toHaveValue(text);
   await page.keyboard.press('Enter');
 }
 test.beforeEach(async ({ page }) => {
@@ -51,6 +56,64 @@ test.beforeEach(async ({ page }) => {
   });
 });
 test.afterEach(stop);
+
+test('saved recap is keyboard accessible, read-only and continues without a generated turn', async ({ page }, info) => {
+  await register(page, info, 'Recap learner', 'recap@fixture.test', false);
+  const thread = await (await page.request.post('/api/threads', { headers, data: { topic_id: 'pythagoras' } })).json();
+  await playLesson(page, thread.id);
+  const saved = await (await page.request.get(`/api/threads/${thread.id}`)).json();
+  expect(saved.recap.excerpts.length).toBe(2);
+  await page.reload();
+  await enableFlutterAccessibility(page);
+  await tapFlutter(page, 'Continue lesson');
+  await expect(page.getByText('Saved lesson recap', { exact: true })).toBeVisible();
+  const quick = page.getByRole('button', { name: 'Quick Recap', exact: true });
+  // Use actual Tab traversal and Enter, rather than force-clicking semantics.
+  let reached = false;
+  for (let n = 0; n < 35; n++) {
+    await page.keyboard.press('Tab');
+    reached = await quick.evaluate(el => el === document.activeElement || el.contains(document.activeElement));
+    if (reached) break;
+  }
+  expect(reached).toBe(true);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Close recap' })).toBeVisible();
+  await expect(page.getByText(/Saved teacher response:/)).toBeVisible();
+  const ax = await page.context().newCDPSession(page);
+  const tree = await ax.send('Accessibility.getFullAXTree');
+  expect(tree.nodes.some(node => node.name?.value === 'Close recap' && !node.ignored)).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Close recap' })).toHaveCount(0);
+  for (const width of [640, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(async () => {
+      await quick.scrollIntoViewIfNeeded();
+      await expect(quick).toBeVisible();
+    }).toPass({ timeout: 5000 });
+    await tapFlutter(page, 'Quick Recap');
+    const close = page.getByRole('button', { name: 'Close recap' });
+    await close.scrollIntoViewIfNeeded();
+    const box = await close.boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+    await page.keyboard.press('Escape');
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await tapFlutter(page, 'Practice');
+  await expect(page.getByRole('button', { name: /See results|Next question/ })).toBeVisible();
+  // Reload abandons the unsubmitted practice; it must not manufacture evidence.
+  await page.reload();
+  await enableFlutterAccessibility(page);
+  await tapFlutter(page, 'Continue lesson');
+  await tapFlutter(page, 'Continue');
+  const composer = page.getByRole('textbox', { name: 'Type a question' });
+  await expect(composer).toBeFocused();
+  await expect(page.getByText('Saved lesson recap', { exact: true })).toHaveCount(0);
+  const resumed = await (await page.request.get(`/api/threads/${thread.id}`)).json();
+  expect(resumed.messages).toEqual(saved.messages);
+  expect(resumed.board).toEqual(saved.board);
+  expect(resumed.recap).toEqual(saved.recap);
+});
 
 test('keyboard classroom controls, semantic alternatives and narrow reflow', async ({ page }, info) => {
   test.setTimeout(process.env.LESSA_MANUAL_ACCESSIBILITY ? 900_000 : 90_000);

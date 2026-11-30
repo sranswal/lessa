@@ -16,6 +16,8 @@ import 'teaching_state.dart';
 import 'live_teacher.dart';
 import 'presentation_timeline.dart';
 import 'workspace.dart';
+import 'adaptive_workspace.dart';
+import 'lesson_recap.dart';
 import 'workspace_api.dart';
 
 const _configuredServerUrl = String.fromEnvironment(
@@ -97,6 +99,9 @@ class LessonPage extends StatefulWidget {
 class _LessonPageState extends State<LessonPage>
     with SingleTickerProviderStateMixin {
   final _composer = TextEditingController();
+  final _composerFocus = FocusNode();
+  Json? _recap;
+  bool _recapDismissed = false;
   String? _submittedDraft;
   final _record = AudioRecorder();
   final _board = <BoardItem>[];
@@ -179,6 +184,7 @@ class _LessonPageState extends State<LessonPage>
     _level = LearningLevel.values.byName(widget.thread['level'] as String);
     _history = (widget.thread['messages'] as List).cast<Json>();
     _learner = widget.thread['learner'] as Json?;
+    _recap = widget.thread['recap'] as Json?;
     _restoreBoard(widget.thread['board']);
     _socket = LessonSocket(
       onEvent: _receive,
@@ -492,6 +498,7 @@ class _LessonPageState extends State<LessonPage>
       if (!_usable) return;
       setState(() {
         _history = (thread['messages'] as List).cast<Json>();
+        _recap = thread['recap'] as Json?;
         _student = _teacher = '';
       });
       final ready = _ready = Completer<bool>();
@@ -506,7 +513,7 @@ class _LessonPageState extends State<LessonPage>
       );
       if (!await ready.future.timeout(const Duration(seconds: 20))) return;
       final canPlay = await preparePlayback;
-      if (voice && !_startWithCheck && !_hasGreeted) {
+      if (voice && !_startWithCheck && !_hasGreeted && _recap == null) {
         _hasGreeted = true;
         _socket.send({'type': 'start_greeting'});
       }
@@ -1131,6 +1138,7 @@ class _LessonPageState extends State<LessonPage>
     unawaited(_stopMic().whenComplete(_record.dispose));
     unawaited(_audio.dispose());
     _composer.dispose();
+    _composerFocus.dispose();
     super.dispose();
   }
 
@@ -1290,7 +1298,8 @@ class _LessonPageState extends State<LessonPage>
         padding: const EdgeInsets.all(16),
         child: LayoutBuilder(
           builder: (context, size) {
-            final wide = size.maxWidth >= 940;
+            final wide = size.maxWidth >= 940 &&
+                MediaQuery.textScalerOf(context).scale(16) <= 24;
             final hasVideo = _liveTeacher != null;
             final teacherFlex = !hasVideo
                 ? 32
@@ -1398,6 +1407,40 @@ class _LessonPageState extends State<LessonPage>
           ),
       ],
     );
+  }
+
+  Future<void> _continueRecap() async {
+    if (!_connected) await _startLesson(voice: false);
+    if (!_usable || !_connected) return;
+    setState(() => _recapDismissed = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_usable && _connected) _composerFocus.requestFocus();
+    });
+  }
+
+  Future<void> _practiceRecap() async {
+    if (_busy || _connected) return;
+    setState(() => _busy = true);
+    try {
+      final assessment = await widget.api.startAssessment(
+        'practice', _recap!['practice_concept_id'] as String);
+      if (!mounted || _disposed) return;
+      await Navigator.of(context).push<Json>(MaterialPageRoute(
+        builder: (_) => AssessmentPage(api: widget.api, assessment: assessment),
+      ));
+      if (!_usable) return;
+      final thread = await widget.api.thread(widget.thread['id'] as String);
+      if (_usable) {
+        setState(() {
+          _recap = thread['recap'] as Json?;
+          _learner = thread['learner'] as Json?;
+        });
+      }
+    } catch (_) {
+      if (_usable) _showError('Could not open practice. Please try again.');
+    } finally {
+      if (_usable) setState(() => _busy = false);
+    }
   }
 
   Future<void> _showHistory() => showDialog<void>(
@@ -1570,6 +1613,13 @@ class _LessonPageState extends State<LessonPage>
           ),
         ),
       const SizedBox(height: 16),
+      if (_recap != null && !_recapDismissed)
+        LessonRecap(
+          recap: _recap!,
+          onContinue: _busy ? null : _continueRecap,
+          onPractice: _busy || _connected || _recap?['practice_concept_id'] == null
+              ? null : _practiceRecap,
+        ),
       if (_learner?['decision'] case final Json decision)
         ExpansionTile(
           tilePadding: EdgeInsets.zero,
@@ -1744,6 +1794,7 @@ class _LessonPageState extends State<LessonPage>
                 },
                 child: TextField(
                   controller: _composer,
+                  focusNode: _composerFocus,
                   minLines: 1,
                   maxLines: 4,
                   decoration: const InputDecoration(

@@ -1,5 +1,77 @@
 # Classroom recovery and accessibility acceptance
 
+## Saved lesson recaps — 30 November 2026
+
+Branch `feature/learning-session-recap`. The recap is an additive version-1
+field on the existing authenticated thread response. It reads bounded transcript
+excerpts with source message IDs, the latest check in that thread, and the existing
+topic/chapter/concept-scoped scored evidence and recommendation. It does not infer
+mastery from conversation, claim an unassessed concept was learned, or invent a
+teacher reply for an interrupted question. Empty conversations have no recap.
+Related scored evidence is explicitly distinguished from the saved conversation.
+
+The classroom shows a short saved excerpt, **Continue**, **Quick Recap**, and
+bank-backed **Practice** when a scoped question is available before connecting.
+Quick Recap is a scrollable, keyboard-dismissible dialog. Continue connects in
+chat mode without generating a turn, dismisses the card, and focuses the composer
+after the new frame. Practice reuses the existing assessment screen and refreshes
+the recommendation on return. Existing voice/video controls remain available;
+saved recaps suppress the redundant automatic voice greeting. No recap is written
+to messages, no model generates it, and reconnecting cannot append recap messages.
+The current classroom keeps a dismissed recap dismissed until the learner leaves.
+
+Accessibility changes give the recap a separate level-2 heading, wrap its actions,
+allow its dialog to scroll, restore composer focus, and use the stacked classroom
+layout when Flutter text scaling exceeds 150%. Tests cover Tab/Enter opening,
+Escape dismissal, composer focus, exposed Chromium accessibility nodes, and
+640/320-pixel reflow. The isolated recap widget passes at 100%, 200%, and 400%
+Flutter text scale in a 320-pixel surface. These are not native OS text-size tests.
+
+Native inspection was attempted with the computer-use skill and a disposable
+headed Chrome fixture. Window discovery worked, but inspection first returned
+`unknown or expired node_repl continuation`; recovery returned
+`Computer Use was not approved to use Google Chrome`. No native input was sent.
+Actual 200%/400% browser zoom, OS text scaling, and screen-reader speech remain
+unverified. Accessibility-tree exposure does not establish spoken output quality.
+
+Verification uses synthetic accounts, temporary databases and blank provider keys.
+Focused backend tests cover persisted evidence, interrupted replies, bounded
+excerpts, repeated read equality, empty/unrelated threads and ownership rejection.
+The new browser test verifies Practice entry and unchanged board, transcript and
+recap after Continue. Existing crash, interruption and learner-isolation suites
+remain in the full regression.
+
+| Final check | Result |
+| --- | --- |
+| Full backend pytest (one full run) | 123 passed, 4 gated skips; 111.37 seconds |
+| Recovery/recap browser suite | 6 passed initially; interrupted-crash case passed targeted recheck (19.4 seconds) |
+| Identity/classroom browser suite | 4 passed; 57.0 seconds |
+| Public/demo browser suite | 5 passed; 11.7 seconds |
+| Isolated Flutter components | 18 passed; final recap semantics recheck 3 passed |
+| Media bridge simulations | 4 passed |
+| Flutter analysis and same-origin Web build | Passed; existing Cupertino font warning |
+| Next.js production export and TypeScript | Passed |
+
+The recovery run's interrupted case initially submitted an empty composer instead
+of its second question. The shared test helper now verifies focus and the typed
+value before Enter; the targeted recheck restored revision 14 and six saved
+messages. Passing suites were not repeated. Focused development checks also found
+and fixed merged heading semantics and focus requested before the recap-removal
+frame. One premature browser recheck used the previous build; acceptance above
+uses the completed final build. No native zoom or speech result is counted in
+these totals.
+
+Reproduce backend coverage with `python -m pytest -q` from `backend`; focused
+coverage is `tests/test_recap.py`. The new browser case is in `recovery.spec.ts`
+and runs with the existing recovery command below. Identity and public suites
+used separate task-owned fixtures on ports 18771 and 18772. Integrated native
+Flutter tests still require SoLoud's unavailable Visual Studio C++ compiler.
+The temporary pure-Flutter harness copied unchanged `lesson_recap`,
+`presentation_timeline`, `whiteboard`, `board_drawing`, `lessa_theme`, and
+`teaching_state` sources and the corresponding tests (except the theme).
+No deployment or publication was performed; pre-existing untracked files were
+left untouched.
+
 30 November 2026 IST. Branch `fix/classroom-recovery-edge-cases`, based on
 `d16b232`. This extends [classroom reliability](CLASSROOM_RELIABILITY.md).
 All accounts, databases and lesson content used for acceptance were synthetic.
