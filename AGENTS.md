@@ -9,7 +9,11 @@
 - Backend is the only place GEMINI_API_KEY may exist. Do not log raw audio or credentials.
 - WebSocket public protocol: see README. Keep board messages versioned; untrusted LLM tool payloads pass Pydantic validation.
 - Run backend tests with `cd backend && python -m pytest -q` (ensure PYTHONPATH or editable context).
-- No paid persistence, auth, analytics, LMS, avatars, multi-agent framework or RAG in Sprint 01.
+- The original Sprint 01 restriction on persistence/auth/avatars is historical. Preserve the existing Supabase identity/PostgreSQL boundary, local SQLite fixtures, and optional teacher adapters; do not introduce new services or paid usage without authorization.
 - Prioritize working vertical slice and low latency. Add tests and errors when modifying protocol.
 - Demo mode is synthetic and intentionally has no voice; live mode requires a valid Gemini API key.
 - Never claim a test was run unless executed; mark untested Flutter code where appropriate.
+- Public-readiness work must preserve history and untracked work. Use Conventional Commits and explicit file lists when staging; never add local data, credentials, chat exports or unreviewed submission assets.
+- The provider-free clean-clone and judge path is `docs/FRONT_DOOR.md` and `DEMO.md`. Publication status and prior-work disclosure are in `docs/PUBLIC_READINESS.md`; lifecycle evidence is indexed in `docs/product-2.0/CODEX_EVIDENCE_PLAN.md`.
+- Run targeted checks first, then one final backend/browser regression. Use `python scripts/test_flutter_components.py` for pure Flutter tests when native audio tooling is unavailable; this does not test hardware audio. CI also exercises the compiled Web classroom.
+- Create source releases from a clean committed tree with `python scripts/package_pilot.py --source-only <output.zip>`. Do not push, publish, create a remote repository/release, deploy, or rewrite history without explicit approval.

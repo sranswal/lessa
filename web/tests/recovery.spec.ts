@@ -12,7 +12,9 @@ const headers = { Origin: origin };
 let directory: string;
 let server: ChildProcess;
 async function start() {
-  server = spawn(resolve(repo, 'backend/.venv/Scripts/python.exe'),
+  const python = process.env.LESSA_TEST_PYTHON ?? (process.platform === 'win32'
+    ? resolve(repo, 'backend/.venv/Scripts/python.exe') : 'python3');
+  server = spawn(python,
     ['tests/recovery_server.py', directory, '18770'], {
       cwd: resolve(repo, 'backend'), windowsHide: true,
       env: { ...process.env, PYTHONPATH: resolve(repo, 'backend'), PYTHON_DOTENV_DISABLED: '1' },

@@ -1,5 +1,5 @@
 name: Front Door checks
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
@@ -86,7 +86,7 @@ jobs:
           node --test test/live_teacher_bridge_test.cjs
           flutter pub get --enforce-lockfile
           flutter analyze --no-pub
-          flutter test --no-pub --platform chrome
+          python ../scripts/test_flutter_components.py
           flutter build web --no-pub --base-href /app/ --no-web-resources-cdn --dart-define=LESSA_WS_URL=same-origin
       - name: Build the static export and type-check
         working-directory: web
@@ -97,26 +97,36 @@ jobs:
         run: |
           (cd backend && exec python -m front_door) > "$RUNNER_TEMP/lessa-front-door.log" 2>&1 &
           server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          trap 'kill "$server_pid" 2>/dev/null || true; wait "$server_pid" 2>/dev/null || true' EXIT
           if ! curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:18765/health; then
             cat "$RUNNER_TEMP/lessa-front-door.log"
             exit 1
           fi
-          npm --prefix web test
+          npm --prefix web test -- front-door.spec.ts
       - name: Verify isolated identity browser flows
         run: |
           (cd backend && exec python -m front_door --identity-fixture) > "$RUNNER_TEMP/lessa-identity.log" 2>&1 &
           server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          trap 'kill "$server_pid" 2>/dev/null || true; wait "$server_pid" 2>/dev/null || true' EXIT
           if ! curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:18765/health; then
             cat "$RUNNER_TEMP/lessa-identity.log"
             exit 1
           fi
           LESSA_TEST_IDENTITY=true npm --prefix web test -- identity.spec.ts
+      - name: Verify process recovery, lesson recaps and keyboard accessibility
+        working-directory: web
+        env:
+          LESSA_RECOVERY_TEST: "true"
+          LESSA_TEST_PYTHON: python
+        run: npm test -- --config recovery.config.ts
       - name: Package the tested pilot release
-        run: python scripts/package_pilot.py "${RUNNER_TEMP}/lessa-pilot.zip"
+        run: |
+          python scripts/package_pilot.py "${RUNNER_TEMP}/lessa-pilot.zip"
+          python scripts/package_pilot.py --source-only "${RUNNER_TEMP}/lessa-source.zip"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: lessa-pilot-${{ github.sha }}
-          path: ${{ runner.temp }}/lessa-pilot.zip*
+          path: |
+            ${{ runner.temp }}/lessa-pilot.zip*
+            ${{ runner.temp }}/lessa-source.zip*
           if-no-files-found: error

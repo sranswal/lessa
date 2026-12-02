@@ -1,5 +1,45 @@
 # Codex lifecycle evidence plan
 
+## Submission evidence index
+
+Updated 2 December 2026 IST. This is the proposed **Codex Evidence Pack Link**
+target after approved publication. [Readiness and eligibility disclosure](../PUBLIC_READINESS.md)
+take precedence over historical release claims. Local engineering completion is
+distinct from a public release, hosted CI success, and challenge eligibility.
+
+| Stage | Concrete evidence and status |
+| --- | --- |
+| Understand | Imported baseline `897dfeb`, discovery `fc31884`, product requirements/ADRs in this folder, and the current prior-work/history review. |
+| Plan | Existing [architecture decisions](ARCHITECTURE_DECISIONS.md), [acceptance criteria](ACCEPTANCE_CRITERIA.md), and staged release/approval sequence. Proposals remain labeled as such. |
+| Build | `cde2a60` front door; `ec33e8a` identity; `766a323` personalized workspace; `5446242` classroom coordination; `1049a9d` recovery; `622fbd5` evidence-informed recaps. Actual diffs are the source evidence. |
+| Test | [Classroom reliability](../CLASSROOM_RELIABILITY.md), [recovery and recap acceptance](../CLASSROOM_RECOVERY.md), backend/browser/component tests, and the dated public-readiness validation record. Synthetic fixtures are not real-student outcomes. |
+| Review | [Sprint 05](../SPRINT_05_EVIDENCE.md), [Sprint 06](../SPRINT_06_EVIDENCE.md), cancellation/focus/semantics findings in classroom evidence, and current history/rights/CI review. No PR or `@codex review` is claimed. |
+| Document | README, AGENTS.md, [clean-clone setup](../FRONT_DOOR.md), [judge walkthrough](../../DEMO.md), notices, and this consolidated index. |
+| Ship | Historical local candidate manifests are in Sprint 05/06. Current committed-source packaging and checksum preparation are local only; public repository/release URLs and owner approval remain pending. Historical hosting is not current acceptance. |
+| Automate | [GitHub Actions](../../.github/workflows/front-door.yml), history scanner, reproducible packager, provider-free browser fixtures and component harness. Local commands are observed; a hosted run URL is still required. No scheduled Codex task is claimed. |
+
+### Capabilities and models: evidence boundaries
+
+Observed in this readiness chat: repository/history inspection, shell execution,
+patch editing, Git branching/commits, official/public web search to disambiguate
+the event, targeted and regression test orchestration, and local artifact creation.
+The user then supplied the actual one-month challenge text and workshop date;
+rules from similarly named events are not applied. No subagents, PR review,
+scheduled tasks, hosted deployment or publishing were used in this readiness work.
+
+Historical model attribution is retained with its source and uncertainty:
+discovery records `gpt-6.2-sol`; the earlier audit reports `gpt-6.2-sol` and
+`gpt-6.1-terra`; [Sprint 07](../SPRINT_07_EVIDENCE.md) records `gpt-6-astra` from its
+session metadata. Later recovery/recap records do not establish an exact model ID.
+This readiness session identifies Codex/GPT-6 but does not expose a verified exact
+model variant; record it as **unavailable**, not an inferred model. Gemini runtime
+configuration is a product integration, not the Codex engineering model.
+Historical multi-agent work is attributed only in its original discovery record.
+Computer-use inspection in recap work was blocked, not successful screen-reader
+acceptance. Do not export private raw chats to fill attribution gaps.
+
+The remainder of this file preserves the original discovery record.
+
 Use `62f92ee` as the inspected baseline and add dated records only when work happens. Record actual date/time with timezone, source commit, environment, artifact location, observed outcome, human decision, and Codex capability or model where verifiable. Label statuses observed, historical report, proposed, blocked, or unavailable.
 
 Discovery on 28 November 2026 IST used `gpt-6.2-sol` as recorded in the lead Codex chat metadata. The team used repository reads, official-source web research, delegated research and documentation, and local document editing and verification. No application test, release, hosted migration, or CI run was performed in discovery.

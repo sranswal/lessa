@@ -1,5 +1,23 @@
 # Lessa
 
+**An evidence-informed visual classroom, built with Codex.** The local demo is
+silent and provider-free: diagnose a misconception, practice, restore the saved
+whiteboard, and resume with a recap grounded in recorded learning evidence.
+
+| Start here | What it provides |
+| --- | --- |
+| [Clean-clone setup](docs/FRONT_DOOR.md#start-locally) | Windows/Linux prerequisites and an isolated local demo |
+| [Judge walkthrough](DEMO.md#current-provider-free-judge-walkthrough) | A walkthrough without API keys or a deployed service |
+| [Codex evidence pack](docs/product-2.0/CODEX_EVIDENCE_PLAN.md#submission-evidence-index) | All eight lifecycle stages, dated evidence and model attribution limits |
+| [Publication readiness and disclosure](docs/PUBLIC_READINESS.md) | Prior work, asset/license gates, release verification and publication steps |
+
+Submission readiness is **BLOCKED** pending organizer eligibility clarification,
+owner licensing/asset decisions, GitHub access and approval. This project has
+prior work; it is not represented as newly created for the challenge. No project
+license has been granted yet; see [third-party notices](THIRD_PARTY_NOTICES.md).
+The source release is runnable after the documented build; it is not a hosted
+service or a prebuilt installer.
+
 For the Lessa 2.0 public site, scripted preview, and local Flutter entry, see the [Front Door setup guide](docs/FRONT_DOOR.md).
 
 For individual accounts and the isolated identity fixture, see the [authentication guide](docs/AUTHENTICATION.md).
@@ -52,14 +70,14 @@ See [Deployment assessment](DEPLOYMENT.md) for isolated public demo hosting, per
 For a repeatable rehearsal, use a fresh PowerShell window. This provisions the same student identity in a separate SQLite file.
 
 ```powershell
-Set-Location 'D:\Shubham_Codes\lessa\lessa-sprint-01\backend'
+Set-Location backend # from the repository root
 # Run these two setup commands once if the environment is missing.
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 $env:LESSA_DB_PATH = Join-Path $PWD "data\rehearsal-$([guid]::NewGuid()).sqlite3"
 $env:LESSA_DEMO_PASSWORD = Read-Host 'Set a rehearsal password (at least 8 characters)' -MaskInput
 $env:LESSA_ALLOW_LEGACY_WS = 'false'
-$env:DEMO_MODE = 'false'
+$env:DEMO_MODE = 'true'
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 18765
 ```
 
@@ -70,7 +88,7 @@ Voice lessons use Gemini Live. Set `DEMO_MODE=false` and provide `GEMINI_API_KEY
 In another PowerShell window, from the project directory:
 
 ```powershell
-Set-Location 'D:\Shubham_Codes\lessa\lessa-sprint-01\flutter_client'
+Set-Location flutter_client # from the repository root in the second terminal
 flutter pub get
 flutter run -d chrome --web-hostname=127.0.0.1 --web-port=8769 --dart-define=LESSA_WS_URL=ws://127.0.0.1:18765/ws/lesson
 ```
@@ -100,7 +118,7 @@ REST uses a bearer token. Chrome keeps the token in local storage across refresh
 
 Continuation opens a fresh Gemini connection. Its instructions include up to six short recent messages, a bounded set of validated teaching observations and checks, and restored board IDs. The previous active question is not reinstated. The server stores validated whiteboard events in revision order and compacts events before the latest clear. When opening a thread the client replays these events. At socket readiness the server sends its authoritative board baseline, and both sides advance from the saved revision. Switching from Live to a scripted Demo may require the script to rebuild its diagram if the restored board lacks the script's expected IDs.
 
-The supplied transparent `../lessa-logo.png` is bundled unchanged as `flutter_client/assets/lessa-logo.png` and used on sign-in, navigation, loading, and the lesson header. The existing `web/icons/*.png` and `web/favicon.png` are launcher/browser resources. The pitch PDF and PowerPoint files sit outside the application bundle. Subjects use Flutter icons, and the profile uses initials from SQLite.
+The tracked `flutter_client/assets/lessa-logo.png` is used on sign-in, navigation, loading, and the lesson header; clean setup needs no sibling logo file. Flutter launcher/browser resources are under `flutter_client/web/`. Pitch PDFs and PowerPoint files are not part of the source release. Subjects use Flutter icons, and the profile uses initials from SQLite. Publication rights remain subject to the owner review in `THIRD_PARTY_NOTICES.md`.
 
 ## Adaptive Mathematics
 
