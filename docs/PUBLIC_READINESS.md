@@ -1,7 +1,7 @@
 # Public submission readiness
 
 2 December 2026 IST. Branch `chore/public-readiness`, baseline `622fbd5`.
-Status: **BLOCKED for publication/submission**, with local preparation in progress.
+Status: **BLOCKED for publication/submission**, with local preparation verified.
 Nothing has been pushed, published, deployed, purchased or migrated.
 
 ## Eligibility disclosure for review
@@ -78,10 +78,52 @@ and adds all recovery/recap browser cases with a cross-platform Python override.
 It keeps read-only repository permissions and existing pinned action SHAs.
 Hosted Linux, PostgreSQL-service TLS and artifact-upload execution remain pending.
 
+## Local validation — 2 December 2026
+
+Implementation commit `a6b825308de4f5099f67ceda7b32952152deb8eb` was cloned into
+OS temporary storage, without local secrets, databases, builds or submission
+assets. Subsequent changes only update setup wording, this record and draft
+release notes. Runtime: Windows, Python 3.12.14, Node 24.21.0, Flutter 3.47.5 /
+Dart 3.13.4, Chrome 158.0.8127.37. No hosted service or data migration was used.
+
+| Check | Observed result |
+| --- | --- |
+| Targeted release integrity | 2 passed: deterministic bytes, manifest, source/secret exclusions and dirty/unsafe input denial |
+| Fresh Python install and pip check | Passed; requirements resolved afresh, including httpx 0.29.0 and uvicorn 0.55.0 |
+| Full backend regression, one run | 125 passed, 4 gated skips; 113.10 seconds |
+| Recovery/recap browser suite | 7 passed together; 2.5 minutes |
+| Identity/classroom browser suite | 4 passed; 1.4 minutes |
+| Public/demo browser suite | 5 passed; 59.0 seconds |
+| Pure Flutter component harness | All 22 existing widget/unit tests passed |
+| Media bridge | 4 passed |
+| Clean-clone frontend setup | `npm ci --offline` and `flutter pub get --enforce-lockfile --offline` passed using the local dependency caches |
+| Builds and analysis | Next.js export, TypeScript, Flutter analysis and same-origin Web build passed |
+| Dependency/workflow checks | npm audit: zero vulnerabilities; YAML parsing, pinned actions, read-only permissions and new recovery coverage checked |
+| Source ZIP | Two archives from the tested commit were byte-identical; all 221 source file digests and commit verified |
+| Extracted prebuilt ZIP | Manifest verified; ASGI health, public page, Flutter/deep-link responses and unauthenticated rejection passed |
+
+The final archives are regenerated after the documentation commit; their exact
+commit and digests are in `release.json` and the `.sha256` sidecars under local
+`backend/data/public-readiness-20261202/`. They are ignored local artifacts, not
+committed ZIPs or published GitHub assets. The manifest is the authority for the
+final archive SHA; do not substitute the earlier reproducibility-test digest.
+
+Known warnings: the pre-existing Cupertino font warning and Starlette's warning
+that its httpx TestClient integration is deprecated. No failing regression was
+hidden by a retry. The four gated tests require separately configured database
+acceptance. Hosted Ubuntu/Actions, new native audio/screen-reader/zoom checks,
+real email/OAuth and paid-provider acceptance were not run. The source scanner
+passed over 26 reachable commits after the implementation commit; final staged
+documentation is checked separately. No broad history rewrite or new model
+attribution was performed.
+
+## Reproduce the release
+
 From the final clean committed tree, prepare the source release locally:
 
 ```sh
 python scripts/package_pilot.py --source-only backend/data/public-readiness/lessa-source.zip
+python scripts/package_pilot.py backend/data/public-readiness/lessa-pilot.zip
 ```
 
 This ZIP includes all committed source, tests, lockfiles, setup/evidence and font
@@ -91,8 +133,12 @@ paths and symlinks, ignores untracked files, fixes ZIP timestamps/attributes and
 uses stored entries to avoid compression-version differences. The companion
 `lessa-source.zip.sha256` verifies the archive. It needs the documented SDKs and
 dependency downloads before running; Python ranges mean future dependency
-resolution is not claimed to be byte-reproducible. A prebuilt pilot ZIP is a
-separate artifact and is not necessary for the provider-free judge walkthrough.
+resolution is not claimed to be byte-reproducible. The second command requires
+the tested static builds. That prebuilt pilot ZIP lets judges run the loopback
+demo with Python alone, using the [release instructions](RELEASE_NOTES.md).
+Its hashes are reproducible for identical source/build inputs, not asserted
+identical across independent frontend toolchains. The source ZIP is authoritative
+for rebuilding and tests.
 
 On PowerShell use `Get-FileHash <zip> -Algorithm SHA256`; on Linux run
 `sha256sum -c lessa-source.zip.sha256` in the archive directory. Compare the
@@ -101,6 +147,11 @@ manifest commit to the approved release commit before extracting, then follow
 archive or checksum for this source.
 
 ## Exact publication sequence — not executed
+
+The reviewable [release notes](RELEASE_NOTES.md) propose title **Lessa source
+candidate — 2026-12-02** and tag `v0.1.0-codex-candidate.1`. Neither tag nor remote
+release has been created. Update the draft with the actual hosted run link and
+organizer ruling before approving it for publication.
 
 1. Obtain the organizer's written ruling on the disclosure and exact deadline.
    Confirm individual authorship and rights to all contributions. If ineligible,
@@ -118,9 +169,10 @@ archive or checksum for this source.
 5. Run **Front Door checks** on the approved SHA via the push or manual dispatch;
    inspect every job and retain its actual run URL. Resolve hosted-only failures
    and record the successful recheck before claiming hosted CI passed.
-6. Rebuild the source ZIP from the final approved clean commit, verify its manifest
-   and checksum, and smoke-test the extracted setup. Approve the release title/tag
-   and body. Create the tag at that exact SHA and attach the ZIP and checksum to a
+6. Rebuild both ZIPs from the final approved clean commit and tested frontend
+   outputs, verify their manifests/checksums, and smoke-test the extracted setup.
+   Approve the release title/tag and body. Create the tag at that exact SHA and
+   attach both ZIPs and checksums to a
    published GitHub release only after explicit publication approval.
 7. Fill the form with **Lessa — evidence-informed visual classroom**, the verified
    public repository URL, the commit-pinned URL to

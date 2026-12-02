@@ -4,7 +4,7 @@ This sprint adds the public website and a local single-origin feasibility server
 
 ## Start locally
 
-Use Git, Node 24, Python 3.12, Flutter 3.47.5 (Dart 3.12), and Chrome/Chromium.
+Use Git, Node 24, Python 3.12, Flutter 3.47.5 (Dart >=3.12), and Chrome/Chromium.
 Clone the approved repository and check out the release commit, or extract the
 verified source ZIP; then run from its root. No sibling files, dotenv file,
 Supabase project or teaching-provider key is needed. First installation downloads
