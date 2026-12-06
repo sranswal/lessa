@@ -235,7 +235,12 @@ test('subject navigation cancels the previous classroom and preserves its snapsh
       await tapFlutter(page, /Mathematics.*Maya Rao/s);
     }
   }
-  expect(await page.evaluate(() => (window as any).lessonSockets.filter((s: WebSocket) => s.readyState < 2).length)).toBe(0);
+  // End Class awaits the server acknowledgement and transport close before
+  // navigating back. A click completes before that asynchronous teardown.
+  await expect(page.getByRole('button', { name: 'Continue Learning', exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect.poll(() => page.evaluate(() =>
+    (window as any).lessonSockets.filter((s: WebSocket) => s.readyState !== WebSocket.CLOSED).length),
+  { timeout: 10_000, message: 'All lesson sockets close after End Class' }).toBe(0);
 });
 
 for (const point of ['before_commit', 'after_commit', 'before_completion', 'interrupted']) {

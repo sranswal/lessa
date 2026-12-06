@@ -1,5 +1,34 @@
 # Public submission readiness
 
+## License and first hosted CI — 6 December 2026
+
+The owner selected Apache-2.0 for original code and documentation; the root
+LICENSE contains the official text and release packaging includes it. This
+supersedes the undecided project-license statements in older records below.
+Third-party asset rights remain separate.
+
+The repository now has the remote `https://github.com/sranswal/lessa.git`.
+[The first hosted run](https://github.com/sranswal/lessa/actions/runs/47670963104)
+at `3e1c4f4` passed backend, PostgreSQL/TLS, Flutter checks/build, web build,
+public browser and identity browser steps. Recovery/recap browser acceptance
+failed; packaging was skipped. This is not a passing full hosted regression.
+
+The supplied job log identified an immediate socket-count assertion after End
+Class (`expected 0, received 1`). The test now waits for return navigation and
+requires every captured socket to reach CLOSED within ten seconds. The focused
+navigation test passed three consecutive local runs. Recovery failures now
+retain Playwright traces/screenshots and upload diagnostics in GitHub Actions.
+TypeScript checks and all three release-packaging tests passed; 221 local
+documentation links resolved. The license is included in runtime ZIPs.
+
+The initial full local recovery run also found three Windows crash-fixture
+timeouts (before_commit, before_completion, interrupted), while those cases
+passed in the supplied hosted run. A focused trace shows an empty-question
+error on the second input despite the DOM input assertion passing. Trial input
+synchronization changes did not resolve it and were removed. This separate
+local limitation remains open; no passing full local recovery rerun or hosted
+recheck is claimed. Private diagnostic artifacts remain outside Git.
+
 ## Repository presentation refresh — 6 December 2026
 
 Branch `docs/repository-polish` separates current guides, architecture, operations,

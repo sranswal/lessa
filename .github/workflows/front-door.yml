@@ -125,6 +125,14 @@ jobs:
         run: |
           python scripts/package_pilot.py "${RUNNER_TEMP}/lessa-pilot.zip"
           python scripts/package_pilot.py --source-only "${RUNNER_TEMP}/lessa-source.zip"
+      - name: Retain recovery failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovery-diagnostics-${{ github.sha }}
+          path: web/.next/recovery-results/
+          if-no-files-found: ignore
+          retention-days: 7
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: lessa-pilot-${{ github.sha }}
