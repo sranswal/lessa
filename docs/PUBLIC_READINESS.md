@@ -1,5 +1,24 @@
 # Public submission readiness
 
+## Owner confirmation and deployment authorization — 6 December 2026
+
+The owner explicitly confirmed that they and Lessa are eligible and requested
+"commit and deploy it." Eligibility is now recorded as **owner-confirmed**, and
+deployment is authorized. This supersedes the earlier request to pause for an
+eligibility ruling; no independent organizer ruling is asserted. The existing
+prior-work disclosure and commit history remain intact.
+
+The tracked source was already committed through `4e3d3fd`; existing untracked
+inventory and assets remain excluded. Inspection found no Git remote or local
+linked deployment project, and the connected Vercel account's initial Lessa
+project search returned no matches. A hosting target and its runtime configuration
+must be identified before deployment can proceed. No public URL or successful
+deployment is claimed by this record. Project licensing is not inferred from
+deployment approval, and no paid provisioning or database migration is included.
+
+The dated 2 December assessment below is retained as historical evidence; its
+eligibility-approval gate is superseded by the owner's confirmation above.
+
 2 December 2026 IST. Branch `chore/public-readiness`, baseline `622fbd5`.
 Status: **BLOCKED for publication/submission**, with local preparation verified.
 Nothing has been pushed, published, deployed, purchased or migrated.

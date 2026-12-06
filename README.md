@@ -11,9 +11,11 @@ whiteboard, and resume with a recap grounded in recorded learning evidence.
 | [Codex evidence pack](docs/product-2.0/CODEX_EVIDENCE_PLAN.md#submission-evidence-index) | All eight lifecycle stages, dated evidence and model attribution limits |
 | [Publication readiness and disclosure](docs/PUBLIC_READINESS.md) | Prior work, asset/license gates, release verification and publication steps |
 
-Submission readiness is **BLOCKED** pending organizer eligibility clarification,
-owner licensing/asset decisions, GitHub access and approval. This project has
-prior work; it is not represented as newly created for the challenge. No project
+On 6 December 2026 the owner confirmed their and the project's challenge
+eligibility and authorized committing and deploying Lessa. Deployment still needs
+a verified hosting target and configuration; GitHub publication and project
+licensing remain separate pending actions. This project has prior work; its
+history is preserved. No project
 license has been granted yet; see [third-party notices](THIRD_PARTY_NOTICES.md).
 The source release is runnable after the documented build; it is not a hosted
 service or a prebuilt installer.
