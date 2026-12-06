@@ -35,6 +35,8 @@ jobs:
           python-version: "3.12"
       - name: Scan tracked files and reachable Git history
         run: python scripts/scan_release_history.py --history
+      - name: Check documentation links
+        run: python scripts/check_docs.py
       - name: Install locked web dependencies and Chromium
         working-directory: web
         run: |

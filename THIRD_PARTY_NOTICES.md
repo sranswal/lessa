@@ -17,4 +17,4 @@ brand, likenesses, or historical materials.
 Untracked `assets/`, local inventory, pitch/export material, databases, secrets,
 installed dependencies and raw chat exports are excluded from the source release.
 Do not use `git add .` to add them during publication. Review any future attachment
-separately. See [publication readiness](docs/PUBLIC_READINESS.md).
+separately. See [publication readiness](docs/submission/readiness.md).

@@ -44,8 +44,8 @@ def source_inputs():
 def inputs():
     tracked = git('ls-tree', '-r', '--name-only', 'HEAD', '--', 'backend/app',
                   'backend/requirements.txt', 'backend/front_door.py', 'backend/pilot.py',
-                  'backend/runtime_role.sql', 'deploy/nginx-pilot.conf', 'docs', 'DEPLOYMENT.md',
-                  'README.md', 'AGENTS.md', 'DEMO.md', 'THIRD_PARTY_NOTICES.md').decode().splitlines()
+                  'backend/runtime_role.sql', 'deploy/nginx-pilot.conf', 'docs',
+                  'README.md', 'AGENTS.md', 'THIRD_PARTY_NOTICES.md').decode().splitlines()
     for path in tracked:
         if allowed(path):
             yield path, git('show', f'HEAD:{path}')
