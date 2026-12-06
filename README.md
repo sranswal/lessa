@@ -127,6 +127,8 @@ backend/          FastAPI, learner evidence, identity, tests
 flutter_client/   Classroom, whiteboard, media adapters, tests
 web/              Public website and browser acceptance tests
 scripts/          Release, credential-scan and component-test tools
+.github/          Automated build, test and release-package checks
+deploy/           Optional Nginx configuration for a hosted pilot
 docs/             Setup, architecture, guides and submission evidence
   codex/          Codex submission evidence pack
   evidence/       Classroom acceptance and synthetic screenshots

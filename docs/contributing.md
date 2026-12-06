@@ -42,6 +42,26 @@ Build both frontends first and install Chromium from `web` with
 selects an installed browser. [GitHub Actions](../.github/workflows/front-door.yml)
 is the executable CI reference. Use synthetic data only.
 
+## Repository support files
+
+These files are maintained development infrastructure, not generated local output.
+All five scripts are used by [GitHub Actions](../.github/workflows/front-door.yml).
+They are not needed merely to open an already-running classroom.
+
+| File | Purpose |
+| --- | --- |
+| `scripts/check_docs.py` | Checks local documentation links and referenced headings without network access. |
+| `scripts/scan_release_history.py` | Checks tracked files and optionally Git history for known credential formats; reports paths, not secret values. It does not export chats or summarize commits. |
+| `scripts/test_flutter_components.py` | Runs component tests without requiring the unrelated native audio toolchain. |
+| `scripts/create_test_postgres_tls.py` | Creates short-lived certificates for disposable database TLS tests; generated keys stay outside source control. |
+| `scripts/package_pilot.py` | Builds source/runtime release ZIPs with commit manifests and checksums. |
+| `.github/workflows/front-door.yml` | Runs security checks, tests, builds and packaging on push, pull request or manual dispatch. It does not deploy the application. |
+| `deploy/nginx-pilot.conf` | Optional hosted-pilot HTTPS/WebSocket proxy template with placeholder hostname and certificate paths. Not needed for local setup; requires operator configuration. |
+
+Keep generated archives, databases, certificates, caches and personal workspace
+notes out of the public repository. The scripts that reproduce tests and releases
+belong with the source.
+
 ## Releases
 
 ```sh
