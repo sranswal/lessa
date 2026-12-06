@@ -61,3 +61,19 @@ def test_source_archive_refuses_dirty_or_unsafe_committed_inputs(source, tmp_pat
     git('commit', '-qm', 'test: unsafe synthetic entry')
     with pytest.raises(ValueError, match='Blocked source archive path'):
         release.package(tmp_path / 'unsafe.zip', source_only=True)
+
+
+def test_runtime_archive_retains_project_license(source, tmp_path):
+    root, git = source
+    license_text = 'Synthetic project license fixture\n'
+    (root / 'LICENSE').write_text(license_text)
+    git('add', 'LICENSE')
+    git('commit', '-qm', 'test: add license fixture')
+    for build in release.BUILD_DIRS:
+        directory = root / build
+        directory.mkdir(parents=True)
+        (directory / 'index.html').write_text('<html>Synthetic build</html>')
+    archive = tmp_path / 'runtime.zip'
+    release.package(archive)
+    with ZipFile(archive) as bundle:
+        assert bundle.read('LICENSE').decode() == license_text

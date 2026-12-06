@@ -1,7 +1,8 @@
 # Lessa source candidate — 2026-12-02
 
 Proposed tag: `v0.1.0-codex-candidate.1`. Draft only: publication requires owner
-review of the final contents and license/asset clearance. The owner confirmed
+review of the final contents and asset clearance. Original code and documentation
+are licensed under [Apache-2.0](../../LICENSE). The owner confirmed
 eligibility and authorized deployment on 6 December; no organizer ruling is claimed.
 Rebuild from the final committed source after documentation polish; the existing
 2 December archives are historical candidates, not this branch's release.

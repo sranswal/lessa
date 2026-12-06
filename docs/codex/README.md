@@ -79,7 +79,8 @@ The owner confirmed personal and project eligibility on **6 December 2026**.
 This is owner confirmation, not an independent organizer ruling. The supplied
 workshop date is 15 November. Preserve the imported baseline and earlier work
 in [readiness](../submission/readiness.md); do not rewrite history or dates.
-Project license and asset publication rights still need decisions.
+The owner selected [Apache-2.0](../../LICENSE) for original code and documentation
+on 6 December 2026. Asset publication rights remain a separate review.
 
 ## Maintaining this pack
 

@@ -1,9 +1,10 @@
 # Publication and third-party notices
 
-No project-level license has been selected or granted by this readiness change.
-The owner must choose a license for original code and confirm authority to grant
-it before public distribution. Third-party licenses do not license Lessa's code,
-brand, likenesses, or historical materials.
+Lessa's original source code and documentation are licensed under the
+[Apache License 2.0](LICENSE), selected by the owner on 6 December 2026.
+Third-party materials retain their respective licenses and notices. This grant
+does not establish ownership of inherited assets or grant trademark rights;
+the asset provenance items below remain separate from the code license.
 
 | Material | Recorded provenance / required action |
 | --- | --- |

@@ -7,6 +7,7 @@
     <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&amp;logoColor=white" />
     <img alt="Next.js static frontend" src="https://img.shields.io/badge/Next.js-static_frontend-111111?logo=nextdotjs&amp;logoColor=white" />
     <img alt="Built with Codex" src="https://img.shields.io/badge/Built_with-Codex-5B32C5" />
+    <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/License-Apache--2.0-blue" /></a>
   </p>
   <p><a href="docs/getting-started.md">Run locally</a> · <a href="docs/guides/demo.md">Judge walkthrough</a> · <a href="docs/architecture/README.md">Architecture</a> · <a href="docs/codex/README.md">Codex evidence pack</a></p>
 </div>
@@ -145,5 +146,6 @@ artifacts. It distinguishes observed capabilities from historical reports,
 records exact models only where known, and identifies pending hosted work.
 
 The owner confirmed challenge eligibility on 6 December 2026. Prior work remains
-disclosed in [submission readiness](docs/submission/readiness.md). No project-wide
-open-source license has been selected; see [third-party notices](THIRD_PARTY_NOTICES.md).
+disclosed in [submission readiness](docs/submission/readiness.md). Original code
+and documentation use [Apache-2.0](LICENSE); third-party materials retain their
+own terms. See [third-party notices](THIRD_PARTY_NOTICES.md).
