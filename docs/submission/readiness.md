@@ -1,5 +1,29 @@
 # Public submission readiness
 
+## Main-only workflow and identity CI investigation — 7 December 2026
+
+The owner requested one branch. Existing fixes were fast-forwarded onto `main`,
+and only local branch names already merged into it were removed. All commits
+and untracked workspace notes were preserved. AGENTS.md now requires `main`.
+
+[The second hosted run](https://github.com/sranswal/lessa/actions/runs/47673515524)
+failed in identity browser acceptance before recovery ran. The owner supplied
+the detailed log: the saved student question was missing its initial `E`.
+The test typed immediately after a forced Flutter semantics click. It now waits
+for textbox focus and verifies the exact multiline draft before sending; the
+persisted-message assertion and duplicate-send checks remain intact.
+A local reproduction passed three identity tests but reached the 90-second
+whole-test limit during the two-account lifecycle. That journey now has a
+180-second overall budget with existing per-step assertions unchanged; its
+focused rerun passed. Browser traces/screenshots now cover identity and public
+tests as well as recovery. The local timeout and hosted input failure are
+separate findings; the longer test budget does not fix lost input.
+
+Validation: all four identity tests passed with the corrected lifecycle budget;
+after the hosted log arrived, the focused lifecycle rerun also passed with the
+new focus and exact-draft assertions (43.5 seconds). TypeScript, whitespace and
+221 documentation-link checks passed. Hosted revalidation remains pending.
+
 ## License and first hosted CI — 6 December 2026
 
 The owner selected Apache-2.0 for original code and documentation; the root

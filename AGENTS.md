@@ -2,6 +2,7 @@
 
 - Keep development artifacts, test databases, browser profiles, caches and temporary files inside this project or the operating system temporary directory. Do not create sibling directories in the Lessa workspace.
 - Use Git for source history. Do not create full project snapshots or duplicate source trees unless the user explicitly requests one. Preserve configured databases, secrets and user data.
+- Work on `main` only. Do not create additional branches unless the owner explicitly changes this preference.
 
 - Product: Lessa, "where learning comes alive". An interactive voice-first AI teacher with deterministic, editable visual whiteboard.
 - Selected stack: Flutter + FastAPI + Gemini Live. DO NOT replace with static content generation or image generation for diagrams.

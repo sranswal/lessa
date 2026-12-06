@@ -34,9 +34,12 @@ test(`rendered ${topic.id} classroom draws, interrupts, checks understanding and
   await tapFlutter(page, 'Start scripted demo');
   await expect.poll(() => events.some(event => event.type === 'connected')).toBe(true);
   const ask = async (text: string) => {
-    await page.getByRole('textbox', { name: 'Type a question' }).click({ force: true });
+    const composer = page.getByRole('textbox', { name: 'Type a question' });
+    await composer.click({ force: true });
+    await expect(composer).toBeFocused();
     await page.keyboard.press('Control+A');
     await page.keyboard.type(text);
+    await expect(composer).toHaveValue(text);
     await page.keyboard.press('Enter');
   };
   await ask(`Explain ${topic.name}`);
@@ -125,7 +128,10 @@ test('scripted triangle and linear turns cancel obsolete delivery', async ({ pag
 });
 
 test("isolated browser accounts onboard, restore a lesson, recover and delete", async ({ browser }, info) => {
-  test.setTimeout(90_000);
+  // Two complete account lifecycles include multiple Flutter cold starts.
+  // Keep individual assertions bounded, but allow the whole journey to finish
+  // on shared runners without timing out in otherwise progressing steps.
+  test.setTimeout(180_000);
   const first = await browser.newContext({ baseURL: origin });
   const second = await browser.newContext({ baseURL: origin });
   try {
@@ -203,9 +209,13 @@ test("isolated browser accounts onboard, restore a lesson, recover and delete", 
     await tapFlutter(a, "Send question");
     const composer = a.getByRole("textbox", { name: "Type a question" });
     await composer.click({ force: true, timeout: 8_000 });
+    // Flutter's semantics click can finish before the editable owns focus.
+    // Wait before typing so the first key is not consumed by focus activation.
+    await expect(composer).toBeFocused();
     await a.keyboard.type("Explain prime factorization");
     await a.keyboard.press("Shift+Enter");
     await a.keyboard.type("Can you show the factors?");
+    await expect(composer).toHaveValue("Explain prime factorization\nCan you show the factors?");
     await a.keyboard.press("Enter");
     await a.keyboard.press("Enter");
     await expect.poll(() => lessonEvents).toContain("turn_complete");
