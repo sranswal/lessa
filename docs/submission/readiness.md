@@ -1,5 +1,22 @@
 # Public submission readiness
 
+## Recovery input synchronization — 7 December 2026
+
+[The main-branch recheck](https://github.com/sranswal/lessa/actions/runs/47703744873)
+at `e92ab1e` passed backend/PostgreSQL, Flutter, web build, public browser and
+identity browser checks. Recovery passed six tests; the interrupted crash case
+timed out waiting for a board event after its second input. The owner supplied
+the detailed log. This matches one of the previously recorded local failures.
+
+The recovery input helper now uses actual Tab navigation through Flutter's
+focus tree before typing, instead of force-clicking the mirrored semantics
+textarea. It still asserts the exact typed value before pressing Enter; all
+crash-boundary, snapshot, transcript and stale-event assertions are retained.
+The previously repeatable local before_commit failure passed with this change.
+The complete local recovery suite then passed all seven tests in 2.6 minutes,
+including the interrupted case and the other previously failing Windows cases.
+TypeScript checks passed. Hosted revalidation is pending for this change.
+
 ## Main-only workflow and identity CI investigation — 7 December 2026
 
 The owner requested one branch. Existing fixes were fast-forwarded onto `main`,

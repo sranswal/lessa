@@ -31,10 +31,13 @@ async function stop() {
 }
 async function ask(page: Page, text: string) {
   const composer = page.getByRole('textbox', { name: 'Type a question' });
-  await expect(async () => {
-    await composer.click({ force: true });
-    await expect(composer).toBeFocused();
-  }).toPass({ timeout: 5000 });
+  // Traverse Flutter's focus tree rather than force-clicking its mirrored DOM
+  // textarea, which can focus the mirror without activating the editing client.
+  for (let attempt = 0; attempt < 40; attempt++) {
+    await page.keyboard.press('Tab');
+    if (await composer.evaluate(el => el === document.activeElement)) break;
+  }
+  await expect(composer).toBeFocused();
   await page.keyboard.press('Control+A');
   await page.keyboard.type(text);
   await expect(composer).toHaveValue(text);
