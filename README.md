@@ -109,6 +109,9 @@ flowchart TD
 
 ## 🧪 Verification
 
+**Hosted CI passed on 7 December 2026:** [full workflow and release artifacts](https://github.com/sranswal/lessa/actions/runs/47860016712)
+for implementation `beb3638`, including identity and recovery browser acceptance.
+
 Latest full local regression: **2 December 2026**, implementation `a6b8253`.
 These are recorded local results, not a hosted CI badge.
 

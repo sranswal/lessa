@@ -16,8 +16,8 @@ distinct from a public release, hosted CI success, and challenge eligibility.
 | Test | [Classroom reliability](../evidence/classroom-reliability.md), [recovery and recap acceptance](../evidence/classroom-recovery.md), backend/browser/component tests, and the dated public-readiness validation record. Synthetic fixtures are not real-student outcomes. |
 | Review | [Sprint 05](../archive/sprints/sprint-05-evidence.md), [Sprint 06](../archive/sprints/sprint-06-evidence.md), cancellation/focus/semantics findings in classroom evidence, and current history/rights/CI review. No PR or `@codex review` is claimed. |
 | Document | README, AGENTS.md, [clean-clone setup](../getting-started.md), [judge walkthrough](../guides/demo.md), notices, and this consolidated index. |
-| Ship | Historical local candidate manifests are in Sprint 05/06. Current committed-source packaging and checksum preparation are local only; public repository/release URLs remain pending; the owner authorized deployment on 6 December. Historical hosting is not current acceptance. |
-| Automate | [GitHub Actions](../../.github/workflows/front-door.yml), history scanner, reproducible packager, provider-free browser fixtures and component harness. Local commands are observed; a hosted run URL is still required. No scheduled Codex task is claimed. |
+| Ship | [Public source](https://github.com/sranswal/lessa) and tested ZIP/checksum artifacts from the successful hosted run are available. Publishing a GitHub Release remains pending. Historical hosting is not current deployment acceptance. |
+| Automate | [GitHub Actions](../../.github/workflows/front-door.yml), history scanner, reproducible packager, provider-free browser fixtures and component harness. [Hosted run 47860016712](https://github.com/sranswal/lessa/actions/runs/47860016712) passed. No scheduled Codex task is claimed. |
 
 ### Capabilities and models: evidence boundaries
 
@@ -26,7 +26,8 @@ patch editing, Git branching/commits, official/public web search to disambiguate
 the event, targeted and regression test orchestration, and local artifact creation.
 The user then supplied the actual one-month challenge text and workshop date;
 rules from similarly named events are not applied. No subagents, PR review,
-scheduled tasks, hosted deployment or publishing were used in this readiness work.
+scheduled tasks or hosted deployment were used in this readiness work. CI fixes
+were pushed to the public repository on 7 December 2026 and verified in Actions.
 
 Historical model attribution is retained with its source and uncertainty:
 discovery records `gpt-6.2-sol`; the earlier audit reports `gpt-6.2-sol` and
@@ -40,6 +41,12 @@ Computer-use inspection in recap work was blocked, not successful screen-reader
 acceptance. Do not export private raw chats to fill attribution gaps.
 
 ## Recorded verification
+
+**Hosted verification:** [full GitHub Actions run, 7 December 2026](https://github.com/sranswal/lessa/actions/runs/47860016712)
+passed on `main` at `beb36381858fa2054f560225c1d6cccecb07e464`, including all
+browser suites, PostgreSQL/TLS checks and release ZIP/checksum artifact upload.
+See [the current validation record](../submission/readiness.md). The older local
+results below retain their original dates and scope.
 
 Final runtime regression on **2 December 2026**, implementation commit
 `a6b825308de4f5099f67ceda7b32952152deb8eb`:
@@ -63,8 +70,9 @@ not claim a new runtime regression.
 [Release instructions](../submission/release-notes.md) cover source/prebuilt ZIPs,
 commit manifests and SHA-256 checksums. Rebuild from the final committed source;
 the 2 December archives predate this documentation. The [workflow](../../.github/workflows/front-door.yml)
-runs on push, pull request and manual dispatch. Public repository, hosted run and
-release attachment remain pending. No current public deployment URL is verified.
+runs on push, pull request and manual dispatch. The [public repository](https://github.com/sranswal/lessa)
+and successful hosted run are available. Publishing a GitHub Release with the
+verified artifacts remains pending. No current public deployment URL is verified.
 
 ## Submission form
 

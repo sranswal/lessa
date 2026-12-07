@@ -1,5 +1,22 @@
 # Public submission readiness
 
+## Hosted regression passed — 7 December 2026
+
+[GitHub Actions run 47860016712](https://github.com/sranswal/lessa/actions/runs/47860016712)
+completed successfully on `main` at
+`beb36381858fa2054f560225c1d6cccecb07e464`. All workflow checks passed:
+credential/documentation checks, backend tests, PostgreSQL migration/identity/TLS,
+Flutter analysis/component tests/build, web build/type checking, public browser,
+identity browser, and recovery/recap/keyboard acceptance. Release packaging and
+artifact upload also succeeded. The workflow artifact contains source and pilot
+ZIPs with checksums; this is a CI artifact, not a published GitHub Release.
+
+Only `main` remains locally and remotely. Earlier branch commits were preserved
+through fast-forward integration. The failed runs and local findings below are
+historical; this successful hosted run supersedes their pending recheck status.
+This evidence-only follow-up skips another full CI run; it does not change the
+implementation or the tested artifact commit.
+
 ## Recovery input synchronization — 7 December 2026
 
 [The main-branch recheck](https://github.com/sranswal/lessa/actions/runs/47703744873)
