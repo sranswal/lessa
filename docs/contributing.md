@@ -45,11 +45,12 @@ is the executable CI reference. Use synthetic data only.
 ## Repository support files
 
 These files are maintained development infrastructure, not generated local output.
-All five scripts are used by [GitHub Actions](../.github/workflows/front-door.yml).
+The verification and release scripts are used by [GitHub Actions](../.github/workflows/front-door.yml).
 They are not needed merely to open an already-running classroom.
 
 | File | Purpose |
 | --- | --- |
+| `scripts/render-build.sh` | Installs dependencies and builds both frontends for native Render deployment; CI checks Bash syntax. |
 | `scripts/check_docs.py` | Checks local documentation links and referenced headings without network access. |
 | `scripts/scan_release_history.py` | Checks tracked files and optionally Git history for known credential formats; reports paths, not secret values. It does not export chats or summarize commits. |
 | `scripts/test_flutter_components.py` | Runs component tests without requiring the unrelated native audio toolchain. |

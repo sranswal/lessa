@@ -11,6 +11,39 @@ flowchart LR
     API -. "Future files" .-> Storage["Supabase Storage"]
 ```
 
+## Render native Python service
+
+Use branch `main`, leave **Root Directory** empty, and set `PYTHON_VERSION=3.12.16`
+and `NODE_VERSION=24.21.0`. Set **Build Command** to:
+
+```sh
+bash scripts/render-build.sh
+```
+
+The [tracked build script](../../scripts/render-build.sh) installs Python dependencies,
+checks Uvicorn, and builds Next.js and Flutter with same-origin WebSockets. It stops
+on failures and verifies both frontend entry points. Do not paste a multiline
+script into a field that flattens newlines: `set -eu python ...` only sets shell
+arguments and can falsely succeed without installing anything.
+
+Set **Start Command** to this single line and **Health Check Path** to `/health`:
+
+```sh
+python -m uvicorn --app-dir backend pilot:application --factory --host 0.0.0.0 --port "$PORT" --workers 1 --no-access-log --ws-max-size 1048576 --ws-max-queue 16 --timeout-keep-alive 5 --timeout-graceful-shutdown 15
+```
+
+Configure the exact HTTPS `LESSA_AUTH_ORIGIN`, Supabase Auth credentials and a
+persistent `LESSA_SESSION_ENCRYPTION_KEY` through Render's environment settings.
+The pilot requires the initialized private schema, restricted runtime database
+login and verified TLS described below; use an absolute CA secret-file path
+such as `/etc/secrets/supabase-ca.crt` in the DSN. Keep migrations disabled and
+omit SQLite and teaching-provider keys. Never commit the environment file.
+
+After updating commands, deploy the latest commit to rebuild the application;
+restarting an old artifact does not install missing dependencies. Verify health,
+static pages, account callbacks and authenticated classroom WebSockets before
+sharing the deployment.
+
 ## Local start
 
 Build Next.js and Flutter using the [Front Door guide](../getting-started.md). From backend, use the configured Python environment:
