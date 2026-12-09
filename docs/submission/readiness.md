@@ -1,5 +1,25 @@
 # Public submission readiness
 
+## Live submission URL — 9 December 2026
+
+Submit [Lessa](https://try-lessa.onrender.com/) as the live project URL, with
+[public source](https://github.com/sranswal/lessa) and the
+[Codex evidence pack](../codex/README.md). A separate GitHub Release is optional
+under the supplied live-URL-or-runnable-release requirement.
+
+Browser verification on 9 December confirmed the homepage, the account-free
+[/demo/ sample lesson](https://try-lessa.onrender.com/demo/), a working Next step
+interaction, and a login form after its account-availability check. This is a
+scripted preview, not live voice or authenticated classroom acceptance. Before
+submitting, the owner should check sign-in and a saved classroom session with
+an existing account. No signed-in flow or email callback was exercised here.
+
+The passing CI evidence below applies to `beb3638`; it does not certify later
+local deployment/database changes. Those existing uncommitted changes are
+excluded from this submission-documentation update. Eligibility remains
+owner-confirmed, and the prior-work disclosure remains intact. Final form
+submission and any required asset-rights attestation remain owner steps.
+
 ## Hosted regression passed — 7 December 2026
 
 [GitHub Actions run 47860016712](https://github.com/sranswal/lessa/actions/runs/47860016712)

@@ -1,6 +1,15 @@
-# Lessa source candidate — 2026-12-02
+# Lessa submission access and optional source release
 
-Proposed tag: `v0.1.0-codex-candidate.1`. Draft only: publication requires owner
+The submission uses the [hosted app](https://try-lessa.onrender.com/).
+Judges can explore the [account-free scripted sample](https://try-lessa.onrender.com/demo/).
+The homepage, sample interaction and login form were checked on 9 December 2026;
+signed-in classroom acceptance remains a manual check. See the
+[Codex evidence pack](../codex/README.md) for source, CI and lifecycle evidence.
+
+## Optional downloadable release (not published)
+
+The instructions below describe the optional ZIP route, not available release
+assets. Proposed tag: `v0.1.0-codex-candidate.1`. Publication requires owner
 review of the final contents and asset clearance. Original code and documentation
 are licensed under [Apache-2.0](../../LICENSE). The owner confirmed
 eligibility and authorized deployment on 6 December; no organizer ruling is claimed.
@@ -32,4 +41,4 @@ Do not run the separately gated production `pilot` launcher for this local demo.
 Lessa predates this submission and includes an imported baseline and earlier
 hackathon history. Preserve and include `docs/submission/readiness.md` and the
 owner-confirmed eligibility record. Do not erase the prior-work disclosure or
-claim hosted CI/public launch until those actions have actually completed.
+extend the recorded hosted smoke checks into claims of authenticated or live-voice acceptance.

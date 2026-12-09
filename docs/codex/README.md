@@ -2,9 +2,9 @@
 
 ## Submission evidence index
 
-Curated 6 December 2026 IST for **Build with Codex: One-Month Challenge**.
+Updated 9 December 2026 IST for **Build with Codex: One-Month Challenge**.
 Use this page's commit-pinned public GitHub URL as the **Codex Evidence Pack Link**
-after publication. [Readiness and eligibility disclosure](../submission/readiness.md)
+when submitting. [Readiness and eligibility disclosure](../submission/readiness.md)
 take precedence over historical release claims. Local engineering completion is
 distinct from a public release, hosted CI success, and challenge eligibility.
 
@@ -16,7 +16,7 @@ distinct from a public release, hosted CI success, and challenge eligibility.
 | Test | [Classroom reliability](../evidence/classroom-reliability.md), [recovery and recap acceptance](../evidence/classroom-recovery.md), backend/browser/component tests, and the dated public-readiness validation record. Synthetic fixtures are not real-student outcomes. |
 | Review | [Sprint 05](../archive/sprints/sprint-05-evidence.md), [Sprint 06](../archive/sprints/sprint-06-evidence.md), cancellation/focus/semantics findings in classroom evidence, and current history/rights/CI review. No PR or `@codex review` is claimed. |
 | Document | README, AGENTS.md, [clean-clone setup](../getting-started.md), [judge walkthrough](../guides/demo.md), notices, and this consolidated index. |
-| Ship | [Public source](https://github.com/sranswal/lessa) and tested ZIP/checksum artifacts from the successful hosted run are available. Publishing a GitHub Release remains pending. Historical hosting is not current deployment acceptance. |
+| Ship | [Public source](https://github.com/sranswal/lessa), tested CI ZIP/checksum artifacts and the [hosted app](https://try-lessa.onrender.com/) are available. Homepage, sample-lesson interaction and login form checked on 9 December. Signed-in classroom acceptance remains a manual check. |
 | Automate | [GitHub Actions](../../.github/workflows/front-door.yml), history scanner, reproducible packager, provider-free browser fixtures and component harness. [Hosted run 47860016712](https://github.com/sranswal/lessa/actions/runs/47860016712) passed. No scheduled Codex task is claimed. |
 
 ### Capabilities and models: evidence boundaries
@@ -71,17 +71,20 @@ not claim a new runtime regression.
 commit manifests and SHA-256 checksums. Rebuild from the final committed source;
 the 2 December archives predate this documentation. The [workflow](../../.github/workflows/front-door.yml)
 runs on push, pull request and manual dispatch. The [public repository](https://github.com/sranswal/lessa)
-and successful hosted run are available. Publishing a GitHub Release with the
-verified artifacts remains pending. No current public deployment URL is verified.
+and successful hosted run are available. The [hosted app](https://try-lessa.onrender.com/)
+provides the live submission URL. Browser checks on 9 December confirmed the
+homepage, interactive sample-lesson navigation and available login form.
+This does not establish signed-in classroom, email callback or live-voice acceptance.
+A GitHub Release is optional for the supplied live-URL-or-runnable-release requirement.
 
 ## Submission form
 
 | Field | Value |
 | --- | --- |
 | Project Title | Lessa - evidence-informed visual classroom |
-| GitHub Repository Link | Public repository URL after publication |
-| Codex Evidence Pack Link | Commit-pinned public URL of this page |
-| Live Project URL / Runnable Release Link | Published release with tested ZIPs and checksums |
+| GitHub Repository Link | [sranswal/lessa](https://github.com/sranswal/lessa) |
+| Codex Evidence Pack Link | [Evidence pack](https://github.com/sranswal/lessa/blob/main/docs/codex/README.md) (use the GitHub permalink at the submitted commit) |
+| Live Project URL / Runnable Release Link | [Lessa hosted app](https://try-lessa.onrender.com/) |
 
 The owner confirmed personal and project eligibility on **6 December 2026**.
 This is owner confirmation, not an independent organizer ruling. The supplied

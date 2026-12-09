@@ -9,7 +9,7 @@
     <img alt="Built with Codex" src="https://img.shields.io/badge/Built_with-Codex-5B32C5" />
     <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/License-Apache--2.0-blue" /></a>
   </p>
-  <p><a href="docs/getting-started.md">Run locally</a> · <a href="docs/guides/demo.md">Judge walkthrough</a> · <a href="docs/architecture/README.md">Architecture</a> · <a href="docs/codex/README.md">Codex evidence pack</a></p>
+  <p><a href="https://try-lessa.onrender.com/">Live app</a> · <a href="docs/getting-started.md">Run locally</a> · <a href="docs/guides/demo.md">Judge walkthrough</a> · <a href="docs/architecture/README.md">Architecture</a> · <a href="docs/codex/README.md">Codex evidence pack</a></p>
 </div>
 
 ---
@@ -18,8 +18,9 @@ Lessa connects a Flutter classroom to a FastAPI backend that saves conversations
 whiteboards and scored practice. The next lesson can begin with evidence from
 the learner's actual work.
 
-The easiest way to try it is the **silent, provider-free local demo**. No API key,
-real account, microphone or paid service is required.
+Try the [hosted sample lesson](https://try-lessa.onrender.com/demo/) without an account.
+The **silent, provider-free local demo** also needs no API key, real account,
+microphone or paid service.
 
 ## ✨ See the classroom
 
