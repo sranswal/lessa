@@ -114,3 +114,58 @@
 .deletion summary{font-weight:750;color:#822440}
 .danger{background:#822440;color:white}
 .entry button:disabled{opacity:.65}
+
+/* Public experience: a visual lesson first, with calm, optional motion. */
+.hero{background:radial-gradient(ellipse at 85% 20%,#e6dcfc 0,transparent 55%),#f6f0ff}
+.hero-copy .pilot-note{font-size:.78rem!important;margin-top:.7rem;color:#685778}
+.button{gap:.65rem;transition:background .18s,border-color .18s,transform .18s,box-shadow .18s}
+.button:hover{transform:translateY(-2px);box-shadow:0 5px 14px #34204a15}
+.button:active{transform:translateY(0)}
+.hero-copy{animation:arrive .55s ease-out both}
+.hero-grid>div:last-child{animation:arrive .7s .08s ease-out both}
+@keyframes arrive{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+.cycle{grid-template-columns:repeat(3,minmax(0,1fr));gap:1.3rem;counter-reset:steps}
+.cycle li{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:1.2rem;padding:1.5rem}
+.step-number{display:inline-grid;place-items:center;width:2.3rem;height:2.3rem;border-radius:50%;background:#6437c8;color:white;font-size:.85rem;font-weight:750}
+.step-example{height:125px;margin:1rem 0 1.3rem;border-radius:.8rem;background:#eee5fb;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4rem;padding:1rem;text-align:center;font-weight:700;color:#4f2f7b}
+.step-example-1{background:#fff0dd}.step-example-2{background:#e6f6ee;color:#24564b}
+.step-example svg{height:65px;width:120px;fill:none;stroke:#6746a0;stroke-width:3;stroke-linejoin:round}
+.text-cta{display:inline-flex;align-items:center;gap:.5rem;margin-top:1.5rem;color:var(--purple);font-weight:700;text-decoration:underline;text-underline-offset:4px}
+.feature,.subject{transition:transform .2s,box-shadow .2s}
+@media(hover:hover){.feature:hover,.subject:hover{transform:translateY(-4px);box-shadow:0 12px 25px #34204a0c}}
+.preview-response{min-height:80px;display:flex;align-items:center}
+.choices{flex-wrap:wrap;align-items:center;padding:0;width:100%}
+.choices>span{flex-basis:100%;color:#e0d4f2;font-size:.82rem}
+.preview-hint{font-size:.78rem;color:#d7c8e9;max-width:32rem}
+.caption{min-height:78px}
+.caption p{animation:arrive .22s ease-out}
+.preview-complete{border-top:1px solid #ffffff26;margin-top:1rem;padding-top:1rem;animation:arrive .3s ease-out}
+.preview-complete p{font-size:.88rem;color:#dfd3ed;margin:.35rem 0 .8rem}
+.preview-complete .button{background:#ddc9ff;color:#2d164b;border-color:#ddc9ff;width:100%;text-align:center}
+.questions{display:grid;grid-template-columns:.8fr 1.2fr;gap:3rem}
+.faq-list details{border-bottom:1px solid var(--line);padding:1.2rem 0}
+.faq-list summary{font-weight:700;min-height:32px;padding-right:1rem}
+.faq-list details p{color:var(--muted);padding-top:.8rem;max-width:42rem}
+.closing{max-width:none;padding:3.5rem max(1.25rem,calc((100vw - 1184px)/2));background:radial-gradient(ellipse at right,#523079,transparent 65%),#24173b;color:white;gap:2rem}
+.closing .eyebrow{color:#d4bcff;margin-bottom:.8rem}
+.closing p:not(.eyebrow){color:#e1d5ed;margin-top:1rem;max-width:28rem}
+.closing .primary{background:#d8c1ff;color:#2d164b;border-color:#d8c1ff}
+.closing .secondary{background:transparent;border-color:#8e76ab;color:white}
+.signup-benefits{display:flex;flex-wrap:wrap;gap:.5rem 1rem;margin:1rem 0;color:#4c326c;font-size:.9rem}
+.signup-benefits li::before{content:'✓';margin-right:.4rem;color:#24564b}
+.signup-note{font-size:.9rem}
+.password-field{display:grid;grid-template-columns:1fr auto;gap:.4rem .75rem;align-items:center}
+.password-field label{grid-column:1 / -1}
+.password-field small{grid-row:2;grid-column:1;color:var(--muted)}
+.password-toggle{grid-column:2;grid-row:2;min-height:36px;font-size:.85rem;color:var(--purple);text-decoration:underline;text-underline-offset:3px}
+.terms-link{margin-top:-.6rem;font-size:.85rem}
+@media(max-width:767px){
+ .hero-grid{padding-top:2rem;gap:1.2rem}.hero-copy h1{font-size:clamp(2.7rem,10vw,4rem)}
+ .hero-copy .button-row{margin-top:1.15rem}.hero-copy{padding-bottom:0}
+ .cycle,.questions{grid-template-columns:1fr}.questions{gap:0}
+ .cycle li{padding:1.2rem}.step-example{height:110px}
+ .closing{padding:2.5rem 1.25rem}.closing .button-row{width:100%}
+ .caption{min-height:84px}.preview-response{min-height:88px}
+ .entry{padding-block:2rem}.entry-card h1{font-size:2.5rem}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.button:hover,.feature:hover,.subject:hover{transform:none}}

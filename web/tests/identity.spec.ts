@@ -9,6 +9,21 @@ const password = "synthetic-browser-password";
 const nextPassword = "synthetic-browser-reset";
 const headers = { Origin: origin };
 
+test('signup password visibility preserves the draft and validation', async ({ page }) => {
+  await page.goto('/signup/');
+  const passwordInput = page.getByLabel('Password', { exact: true });
+  await expect(page.getByText('Use 10–128 characters.')).toBeVisible();
+  await passwordInput.fill(password);
+  await page.getByRole('button', { name: 'Show password', exact: true }).click();
+  await expect(passwordInput).toHaveAttribute('type', 'text');
+  await expect(passwordInput).toHaveValue(password);
+  await page.getByRole('button', { name: 'Hide password', exact: true }).click();
+  await expect(passwordInput).toHaveAttribute('type', 'password');
+  await expect(passwordInput).toHaveValue(password);
+  await expect(passwordInput).toHaveAttribute('minlength', '10');
+  await expect(page.getByRole('link', { name: 'Read the terms' })).toHaveAttribute('href', '/terms/');
+});
+
 for (const topic of [{ id: 'pythagoras', name: 'Pythagoras', description: /Right triangle\. a = 3/ },
   { id: 'linear', name: 'linear functions', description: /slope/i }]) {
 test(`rendered ${topic.id} classroom draws, interrupts, checks understanding and restores`, async ({ page }, info) => {

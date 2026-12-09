@@ -85,6 +85,36 @@ test("reduced motion and mobile branching", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
 
+test("sample waits for an answer and offers a workspace after completion", async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/demo/');
+  const progress = page.getByRole('progressbar', { name: 'Lesson progress' });
+  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+  for (let value = 2; value <= 6; value++) {
+    await page.clock.runFor(2500);
+    await expect(progress).toHaveAttribute('value', String(value));
+  }
+  await expect(page.getByText('Your turn. Take your time.')).toBeVisible();
+  await expect(progress).toHaveAttribute('value', '6');
+  await page.clock.runFor(20000);
+  await expect(progress).toHaveAttribute('value', '6');
+  await page.getByRole('button', { name: 'AC', exact: true }).click();
+  await page.getByRole('button', { name: 'Next step' }).click();
+  await page.getByRole('button', { name: 'Next step' }).click();
+  await expect(page.getByRole('link', { name: 'Create your learning workspace' })).toHaveAttribute('href', '/signup/');
+  await page.getByRole('button', { name: 'Replay' }).click();
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Next step' }).click();
+  await page.getByRole('button', { name: 'Skip question' }).click();
+  await expect(page.getByText('Example answer: AC, because it’s opposite the right angle.')).toBeVisible();
+  await page.getByRole('button', { name: 'Previous step' }).click();
+  await page.getByRole('button', { name: 'AB', exact: true }).click();
+  await page.getByRole('button', { name: 'Previous step' }).click();
+  await page.getByRole('button', { name: 'Skip question' }).click();
+  await page.getByRole('button', { name: 'Next step' }).click();
+  await page.getByRole('button', { name: 'Next step' }).click();
+  await expect(page.getByRole('region', { name: 'Interactive product preview' }).getByText('Next, try finding the missing side', { exact: false })).toBeVisible();
+});
+
 test("the lesson transcript and account entry work without JavaScript", async ({ browser }) => {
   const page = await browser.newPage({ javaScriptEnabled: false });
   try {

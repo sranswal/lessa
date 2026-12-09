@@ -37,6 +37,7 @@ export function Account({ page }: { page: AccountPage }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [draft, setDraft] = useState(initial);
   const [email, setEmail] = useState("");
   const [ready, setReady] = useState(false);
@@ -188,11 +189,11 @@ export function Account({ page }: { page: AccountPage }) {
       {verification && <button className="button primary account-actions" disabled={busy} onClick={() => void run(async () => { const result = await request("verify", "POST", verification); navigate(result.next); })}>Continue with this link</button>}
       <p className="entry-link"><a href="/resend/">Request another confirmation</a> · <a href="/recovery/">Request another recovery link</a></p>
     </> : <>
-      {page === "signup" && <p>Create your individual workspace for the limited adult pilot.</p>}
+      {page === "signup" && <><p>Create your individual workspace for the limited adult pilot.</p><ul className="signup-benefits"><li>Return to saved classes</li><li>Keep whiteboards and practice together</li></ul><p className="signup-note">The pilot uses scripted chat. After signup, follow the confirmation instructions to set up your workspace.</p></>}
       <form className="account-form" onSubmit={submit}>
         {page !== "reset" && <label>Email address<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>}
-        {page !== "recovery" && page !== "resend" && <label>{page === "reset" ? "New password" : "Password"}<input name="password" type="password" autoComplete={page === "login" ? "current-password" : "new-password"} minLength={page === "login" ? 1 : 10} maxLength={128} required /></label>}
-        {page === "signup" && <label className="check"><input name="adult" type="checkbox" required />I’m 18 or older and agree to the limited adult pilot terms.</label>}
+        {page !== "recovery" && page !== "resend" && <div className="password-field"><label>{page === "reset" ? "New password" : "Password"}<input name="password" type={showPassword ? "text" : "password"} autoComplete={page === "login" ? "current-password" : "new-password"} aria-describedby={page === "login" ? undefined : "password-guidance"} minLength={page === "login" ? 1 : 10} maxLength={128} required /></label><button type="button" className="password-toggle" aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>{showPassword ? "Hide password" : "Show password"}</button>{page !== "login" && <small id="password-guidance">Use 10–128 characters.</small>}</div>}
+        {page === "signup" && <><label className="check"><input name="adult" type="checkbox" required />I’m 18 or older and agree to the limited adult pilot terms.</label><a className="text-cta terms-link" href="/terms/" target="_blank" rel="noopener noreferrer">Read the terms (opens in a new tab)</a></>}
         <button className="button primary" disabled={busy}>{({ login: "Log in", signup: "Create account", recovery: "Send recovery link", resend: "Resend confirmation", reset: "Save new password" })[page]}</button>
       </form>
       {page === "login" && <p className="entry-link"><a href="/recovery/">Forgot your password?</a> · <a href="/resend/">Resend confirmation</a> · <a href="/signup/">Create an account</a></p>}

@@ -20,6 +20,7 @@ export function Preview() {
   const [playing, setPlaying] = useState(false);
   const [visible, setVisible] = useState(false);
   const [incorrect, setIncorrect] = useState(false);
+  const [skipped, setSkipped] = useState(false);
   const [animatedStep, setAnimatedStep] = useState(false);
   const preview = useRef<HTMLElement>(null);
 
@@ -40,20 +41,23 @@ export function Preview() {
   }, []);
 
   useEffect(() => {
-    if (!visible || !playing || step === last) return;
+    if (!visible || !playing || step === last || step === 5) return;
     const timer = window.setTimeout(() => {
       setAnimatedStep(true);
       setStep(step + 1);
-    }, step === 5 ? 4100 : 2350);
+    }, 2350);
     return () => window.clearTimeout(timer);
   }, [step, playing, visible]);
 
   const [speaker, caption, state] = lesson[step];
-  const message = incorrect && step === 6 ? "AB looks longer to me." :
+  const message = skipped && step === 6 ? "Example answer: AC, because it’s opposite the right angle." :
+    skipped && step === 7 ? "AC is opposite the right angle. Use the angle, rather than appearance, to identify it." :
+    incorrect && step === 6 ? "AB looks longer to me." :
     incorrect && step === 7 ? "That choice uses appearance. Look for the side across from the right angle." :
     incorrect && step === 8 ? "Next, identify the hypotenuse in a rotated triangle." : caption;
 
   function move(next: number) {
+    if (step === 5 && next === 6) { setSkipped(true); setIncorrect(false); }
     setPlaying(false);
     setAnimatedStep(false);
     setStep(next);
@@ -61,11 +65,15 @@ export function Preview() {
 
   function answer(wrong: boolean) {
     setIncorrect(wrong);
-    move(6);
+    setSkipped(false);
+    setPlaying(false);
+    setAnimatedStep(false);
+    setStep(6);
   }
 
   function replay() {
     setIncorrect(false);
+    setSkipped(false);
     setAnimatedStep(false);
     setStep(0);
     setPlaying(!window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -91,14 +99,17 @@ export function Preview() {
         <span className="speaker-mark" aria-hidden="true">{speaker === "Teacher" ? "L" : "Q"}</span>
         <div><strong>{speaker}</strong><p>{message}</p></div>
       </div>
-      {step === 5 && <div className="choices" aria-label="Choose a side"><button onClick={() => answer(false)}>AC</button><button onClick={() => answer(true)}>AB</button></div>}
+      <div className="preview-response">
+        {step === 5 ? <div className="choices" aria-label="Choose a side"><span>Your turn. Take your time.</span><button onClick={() => answer(false)}>AC</button><button onClick={() => answer(true)}>AB</button><button onClick={() => move(6)}>Skip question</button></div> : <p className="preview-hint">{step === last ? "Sample complete. Your next step is ready below." : "A scripted sample · Follow the explanation, then try a question."}</p>}
+      </div>
       <div className="class-controls">
-        <button type="button" onClick={() => { if (step === last) replay(); else setPlaying(!playing); }}>{playing && step !== last ? "Pause" : "Play"}</button>
+        <button type="button" disabled={step === 5} onClick={() => { if (step === last) replay(); else setPlaying(!playing); }}>{playing && step !== last && step !== 5 ? "Pause" : "Play"}</button>
         <button type="button" onClick={replay}>Replay</button>
         <progress aria-label="Lesson progress" max={lesson.length} value={step + 1} />
         <button type="button" aria-label="Previous step" disabled={step === 0} onClick={() => move(step - 1)}>‹</button>
         <button type="button" aria-label="Next step" disabled={step === last} onClick={() => move(step + 1)}>›</button>
       </div>
+      {step === last && <div className="preview-complete"><strong>Keep your learning in one place.</strong><p>Create a workspace for saved classes and practice in the adult pilot.</p><a className="button primary" href="/signup/">Create your learning workspace <span aria-hidden="true">↗</span></a></div>}
     </section>
   );
 }

@@ -20,7 +20,7 @@ export async function followMail(page: Page, email: string) {
 
 export async function register(page: Page, info: TestInfo, name: string, email: string, screenshots: boolean) {
   await page.goto("/");
-  await page.locator(".hero").getByRole("link", { name: "Start learning" }).click();
+  await page.locator(".hero").getByRole("link", { name: "Create an account" }).click();
   await expect(page).toHaveURL(/\/signup\/$/);
   await page.getByRole("button", { name: "Create account" }).click();
   expect(await page.getByLabel("Email address").evaluate((input: HTMLInputElement) => input.validity.valueMissing)).toBeTruthy();
