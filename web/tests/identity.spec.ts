@@ -9,6 +9,18 @@ const password = "synthetic-browser-password";
 const nextPassword = "synthetic-browser-reset";
 const headers = { Origin: origin };
 
+test('account configuration failure offers retry instead of claiming accounts are closed', async ({ page }) => {
+  await page.route('**/api/auth/configuration', route => route.abort(), { times: 1 });
+  await page.goto('/login/');
+  await expect(page.locator('.account-error').getByRole('alert')).toContainText('We couldn’t load account access');
+  await expect(page.getByText('Personal accounts are unavailable here.', { exact: false })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Retry account access' }).click();
+  await expect(page.getByLabel('Email address')).toBeVisible();
+  await page.goto('/recovery/');
+  await expect(page.getByRole('link', { name: 'Back to log in' })).toHaveAttribute('href', '/login/');
+  await expect(page.getByText('Check your spam folder too.', { exact: false })).toBeVisible();
+});
+
 test('signup password visibility preserves the draft and validation', async ({ page }) => {
   await page.goto('/signup/');
   const passwordInput = page.getByLabel('Password', { exact: true });

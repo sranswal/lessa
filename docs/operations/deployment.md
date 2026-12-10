@@ -39,6 +39,25 @@ login and verified TLS described below; use an absolute CA secret-file path
 such as `/etc/secrets/supabase-ca.crt` in the DSN. Keep migrations disabled and
 omit SQLite and teaching-provider keys. Never commit the environment file.
 
+### Teaching-provider credential startup error
+
+`pilot:application` is the managed, scripted deployment. It rejects nonempty
+`GEMINI_API_KEY` and `LIVEAVATAR_API_KEY` before importing the application.
+Remove both credentials from this service's Environment settings. If credentials
+are inherited from a shared environment group, isolate this pilot's configuration
+without removing credentials needed by other services. A service-level empty
+value can override an inherited credential; empty values are accepted by the
+pilot. Preserve the Supabase, database, session-encryption and origin settings.
+Apply the change with a deploy, then verify `/health` and startup logs.
+See [Render environment configuration](https://render.com/docs/configure-environment-variables).
+
+Setting `DEMO_MODE=false` does not enable live teaching through this launcher:
+it forces scripted mode, managed authentication, verified database TLS and
+disabled legacy WebSockets. Do not remove the credential guard or switch to
+`app.main:app` to bypass this error. Gemini Live and LiveAvatar remain available
+in a separate authorized development environment as described in the
+[voice and video guide](../guides/voice-and-video.md).
+
 After updating commands, deploy the latest commit to rebuild the application;
 restarting an old artifact does not install missing dependencies. Verify health,
 static pages, account callbacks and authenticated classroom WebSockets before
@@ -58,7 +77,7 @@ Open [Lessa](http://127.0.0.1:18765/), [login](http://127.0.0.1:18765/login/), o
 
 Process variables override the selected dotenv file. The loader chooses `backend/.env` when present and otherwise the repository-root `.env`. Keep both ignored. `DATABASE_URL` is the only PostgreSQL DSN. `LESSA_DB_PATH` explicitly selects SQLite. Failure to reach PostgreSQL fails startup rather than selecting another database. Managed mode requires a DSN or explicit loopback SQLite.
 
-The configured Supabase Direct connection currently resolves over IPv6 and uses port 5432. The same DSN is used for connections, Pool checkouts and migration. psycopg disables automatic prepared statements and resets the transaction-local search path each checkout. For IPv4-only environments select **Connect → Connection string → Session pooler** in the Supabase dashboard. Copy the exact URI, including the project-qualified database username and port **5432**, into the backend's `DATABASE_URL` secret. Do not use the transaction pooler URI or port 6543 for this persistent deployment without a separate compatibility check. The sprint did not switch or test the session pooler. [Supabase connection modes](https://supabase.com/docs/guides/database/connecting-to-postgres)
+The Render startup logs confirmed that the configured Supabase Direct connection resolves over IPv6 and fails with `Network is unreachable`. Use the **Session pooler** for this IPv4 deployment, following the [verified pooler cutover procedure](database-runtime.md#render-session-pooler-cutover). Copy the actual endpoint from the project's **Connect** dialog; never construct a pooler hostname from the region. Use the project-qualified restricted runtime username and port **5432**, not the owner username or transaction-pooler port 6543. psycopg continues to disable automatic prepared statements and reset the transaction-local search path each checkout. Keep the migration credential separate. [Supabase connection modes](https://supabase.com/docs/guides/database/connecting-to-postgres)
 
 The DSN can configure `sslmode=verify-full` and `sslrootcert`. Download the project root certificate from Supabase’s database SSL configuration and test verification before staging. The current connection negotiated TLS in `require` mode. The system-root verify-full probe did not succeed. Do not disable TLS for a remote DSN. Only explicit loopback development can use `sslmode=disable`. [Supabase SSL configuration](https://supabase.com/docs/guides/platform/ssl-enforcement)
 

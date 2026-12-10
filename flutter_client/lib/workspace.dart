@@ -526,7 +526,7 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
                     next == null
                         ? (needsDiagnostic
                               ? (mathAvailable
-                                    ? 'Take a short diagnostic to see what to learn next.'
+                                    ? 'Not sure where to begin? Try a diagnostic for a suggested next step, or choose a subject below to explore.'
                                     : 'Open a subject to ask your first question.')
                               : recommendation['reason'] as String)
                         : '${next['subject']} · Your conversation and board are saved.',
@@ -574,6 +574,7 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
       ),
       const SizedBox(height: spaceMedium),
       _title('Your subjects'),
+      const Text('Choose a subject to open its lessons and saved classes.'),
       KeyedSubtree(key: _subjectsTarget, child: _subjectCards()),
       const SizedBox(height: 16),
       if (mathAvailable) _learningActions(),
@@ -1073,6 +1074,8 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
         label: const Text('Archived classes'),
       ),
     ),
+    const Text('Pick a class to restore its conversation and whiteboard. Use the options menu to rename or archive it.'),
+    const SizedBox(height: spaceSmall),
     _threadList(_threads),
   ]);
 
@@ -1083,7 +1086,7 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
         _stack([
           _title('Class 10 Mathematics'),
           const Text(
-            'Find your starting point or practice a specific concept.',
+            'Not sure what to practice? Start with the diagnostic. Already have a topic in mind? Choose a concept. Your results help shape the next suggestion.',
           ),
           Wrap(
             spacing: spaceSmall,
@@ -1297,10 +1300,19 @@ class _WorkspaceHomeState extends State<WorkspaceHome> {
 
   Widget _threadList(Iterable<Json> threads) => threads.isEmpty
       ? _panel(
-          const ListTile(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [const ListTile(
             leading: Icon(Icons.chat_bubble_outline),
             title: Text('No conversations yet'),
-            subtitle: Text('Start a lesson to create your first conversation.'),
+            subtitle: Text('Your saved conversations and whiteboards will appear here after you begin a class.'),
+          ),
+          OutlinedButton.icon(
+            onPressed: _busy ? null : () => _navigate('Subjects'),
+            icon: const Icon(Icons.arrow_forward),
+            label: const Text('Explore subjects'),
+          ),
+          ],
           ),
         )
       : _Pages(

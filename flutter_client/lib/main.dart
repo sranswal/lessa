@@ -1345,7 +1345,12 @@ class _LessonPageState extends State<LessonPage>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       spacing: spaceMedium,
-                      children: [board, controls],
+                      children: [
+                        // Keep the start action ahead of an empty board on phones.
+                        // Once connected, keep layout order stable as ink arrives.
+                        if (!_hasConnected && _board.isEmpty) ...[controls, board]
+                        else ...[board, controls],
+                      ],
                     ),
                   );
           },
@@ -1388,6 +1393,7 @@ class _LessonPageState extends State<LessonPage>
           Container(
             constraints: const BoxConstraints(maxHeight: 150),
             decoration: const BoxDecoration(
+              color: Colors.white,
               border: Border(top: BorderSide(color: brandBorder)),
             ),
             padding: const EdgeInsets.all(12),
@@ -1613,6 +1619,13 @@ class _LessonPageState extends State<LessonPage>
           ),
         ),
       const SizedBox(height: 16),
+      if (!_connected && _recap == null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Text(widget.thread['demo_mode'] == true
+              ? 'Start the scripted demo below, then send a question. Follow the whiteboard and use Explain simpler whenever you need another explanation.'
+              : 'Choose a mode below to begin. Chat works without a microphone; you can ask follow-up questions as the board develops.'),
+        ),
       if (_recap != null && !_recapDismissed)
         LessonRecap(
           recap: _recap!,

@@ -534,6 +534,9 @@ class _AssessmentPageState extends State<AssessmentPage> {
         (widget.assessment['target'] as Json?)?['title'] as String? ??
         [_index + 1, 'of', _questions.length].join(' '),
     children: [
+      Text('Question ${_index + 1} of ${_questions.length}',
+        style: Theme.of(context).textTheme.labelLarge),
+      const Text('Take your time. Add your reasoning if you can; it helps explain your answer.'),
       if (widget.assessment['target'] case final Json target) ...[
         Wrap(
           spacing: 8,
@@ -596,10 +599,11 @@ class _AssessmentPageState extends State<AssessmentPage> {
         ),
       ),
       if (_error != null)
-        Text(
+        Semantics(liveRegion: true, child: Text(
           _error!,
           style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
+        )),
+      if (_busy) const LinearProgressIndicator(semanticsLabel: 'Saving your answer'),
       Wrap(
         spacing: 10,
         runSpacing: 8,

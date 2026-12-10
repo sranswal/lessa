@@ -21,11 +21,23 @@ class LessonRecap extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(16),
+    margin: const EdgeInsets.only(bottom: 12),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: .35),
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+    ),
+    child: Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Semantics(container: true, headingLevel: 2, child: const Text('Saved lesson recap')),
-      Text(_details.first),
+      const SizedBox(height: 8),
+      Text(_details.isEmpty ? 'No recap details are available yet. Continue the class to begin.' : _details.first),
+      const SizedBox(height: 8),
+      const Text('Continue where you left off, review what was saved, or try related practice when available.'),
+      const SizedBox(height: 12),
       Wrap(spacing: 8, runSpacing: 8, children: [
         FilledButton(onPressed: onContinue, child: const Text('Continue')),
         OutlinedButton(
@@ -37,7 +49,7 @@ class LessonRecap extends StatelessWidget {
               content: SizedBox(width: 480, child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 12,
-                children: [for (final detail in _details) Text(detail)],
+                children: [if (_details.isEmpty) const Text('No saved recap details yet.'), for (final detail in _details) Text(detail)],
               )),
               actions: [TextButton(
                 onPressed: () => Navigator.pop(context),
@@ -50,7 +62,7 @@ class LessonRecap extends StatelessWidget {
         if (onPractice != null)
           OutlinedButton(onPressed: onPractice, child: const Text('Practice')),
       ]),
-      const SizedBox(height: 12),
     ],
+    ),
   );
 }

@@ -214,19 +214,27 @@ class Whiteboard extends StatelessWidget {
   Widget _content() {
     if (items.isEmpty) {
       const empty = Center(
-        child: Column(
+        child: Padding(
+          padding: EdgeInsets.all(16),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.draw_outlined, size: 50, color: Color(0xff8794ab)),
             SizedBox(height: 10),
             Text(
               'Your ideas will appear here',
-              style: TextStyle(color: Color(0xff73809a)),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Color(0xffc6cddd), fontSize: 16),
             ),
+            SizedBox(height: 8),
+            Text('Start the class and ask a question to see diagrams and notes.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Color(0xffb7c2d5))),
           ],
         ),
+        ),
       );
-      return inPageScroll ? const SizedBox(height: 180, child: empty) : empty;
+      return inPageScroll ? ConstrainedBox(constraints: const BoxConstraints(minHeight: 180), child: empty) : const SingleChildScrollView(child: empty);
     }
     final children = <Widget>[];
     final drawings = items.where((item) => item.drawing != null).toList();

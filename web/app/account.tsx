@@ -27,6 +27,13 @@ const initial: Draft = {
 };
 const subjects = [["math", "Mathematics"], ["physics", "Physics"], ["chemistry", "Chemistry"], ["programming", "Programming"]];
 const steps = ["Your name", "Academic level", "Subjects", "Teaching language", "Learning preferences"];
+const stepHelp = [
+  "Choose the name you’d like to see in your workspace.",
+  "Choose the level you want to study. You can change this later in settings.",
+  "Pick at least one subject. Mathematics offers a structured curriculum; other subjects are open-topic classrooms.",
+  "Save your preferred language. The current scripted pilot teaches in English.",
+  "Set a preference and an optional goal. The current pilot uses scripted chat, regardless of the saved mode.",
+];
 
 function navigate(path: string) {
   if (["/app/", "/onboarding/", "/reset/", "/login/"].includes(path)) window.location.assign(path);
@@ -124,6 +131,7 @@ export function Account({ page }: { page: AccountPage }) {
   }
 
   if (!config && !error) return <p role="status">Checking account availability…</p>;
+  if (!config && error) return <div className="account-message account-error"><p role="alert">We couldn’t load account access. Check your connection and try again.</p><button className="button secondary" type="button" onClick={() => window.location.reload()}>Retry account access</button><p className="entry-link"><a href="/demo/">Explore the sample lesson</a></p></div>;
   if (!config?.managed) return <>
     <p>{page === "signup" ? "New learner accounts aren’t open yet. You can still explore a sample lesson." : "Personal accounts are unavailable here. You can still open the isolated demo workspace."}</p>
     {error && <p role="alert">{error}</p>}
@@ -134,9 +142,9 @@ export function Account({ page }: { page: AccountPage }) {
     {config.fixture && <p className="account-message">Local identity fixture. Use synthetic credentials only.</p>}
     {error && <p className="account-message account-error" role="alert">{error}</p>}
     {notice && <p className="account-message" role="status">{notice}</p>}
-    {profilePage ? !ready ? <p><a href="/login/">Log in to continue</a></p> : <>
-      {page === "onboarding" && <div className="onboarding-progress"><progress max="5" value={draft.step} aria-label="Onboarding progress" /><p>Step {draft.step} of 5 · {steps[draft.step - 1]}</p></div>}
-      <form className="account-form" onSubmit={save}>
+    {profilePage ? !ready ? error ? <p><a href="/login/">Log in to continue</a></p> : <p role="status">Loading your learning preferences…</p> : <>
+      {page === "onboarding" ? <div className="onboarding-progress"><p>Five small steps to make this workspace yours. Each completed step is saved.</p><progress max="5" value={draft.step} aria-label="Onboarding progress" /><p className="step-current">Step {draft.step} of 5 · {steps[draft.step - 1]}</p><ol className="setup-steps" aria-label="Setup steps">{steps.map((label, index) => <li key={label} aria-current={draft.step === index + 1 ? "step" : undefined}><span aria-hidden="true">{index + 1}</span>{label}</li>)}</ol><p>{stepHelp[draft.step - 1]}</p></div> : <div className="settings-intro"><p>Manage how you learn. Changes take effect after you save.</p><p className="account-identity">Signed in as <strong>{email}</strong></p><p className="signup-note">Current pilot: English, scripted chat. Language and mode preferences are saved for future lessons.</p></div>}
+      <form className="account-form" onSubmit={save} aria-busy={busy}>
         {(page === "settings" || draft.step === 1) && <>
           <label>Display name<input value={draft.name} maxLength={80} required onChange={(e) => update("name", e.target.value)} autoComplete="nickname" /></label>
           {page === "onboarding" && <label className="check"><input type="checkbox" checked={draft.adult} required onChange={(e) => update("adult", e.target.checked)} />I’m 18 or older and agree to the limited adult pilot terms.</label>}
@@ -160,14 +168,15 @@ export function Account({ page }: { page: AccountPage }) {
           <label>Learning goal <span>(optional)</span><textarea value={draft.goal} maxLength={400} onChange={(e) => update("goal", e.target.value)} /></label>
         </>}
         <div className="button-row">
-          {page === "onboarding" && draft.step > 1 && <button type="button" className="button secondary" onClick={() => update("step", draft.step - 1)}>Back</button>}
+          {page === "onboarding" && draft.step > 1 && <button type="button" className="button secondary" disabled={busy} onClick={() => update("step", draft.step - 1)}>Back</button>}
           <button className="button primary" disabled={busy}>{page === "settings" ? "Save preferences" : draft.step === 5 ? "Go to my dashboard" : "Save and continue"}</button>
           {page === "settings" && <a className="button secondary" href="/app/">Back to dashboard</a>}
         </div>
       </form>
+      {busy && <p role="status" className="saving-note">Saving your changes…</p>}
       {page === "settings" && <div className="account-actions">
         <button className="button secondary" disabled={busy} onClick={() => void run(async () => { await request("logout", "POST"); navigate("/login/"); })}>Log out</button>
-        <details className="deletion"><summary>Delete my account</summary><p>Access ends immediately. Classes, preferences, and assessments are removed; retained backups expire under the operator’s policy.</p>
+        <details className="deletion"><summary>Delete my account</summary><p>This is permanent. Access ends immediately. Classes, preferences, and assessments are removed; retained backups expire under the operator’s policy. To leave without deleting your work, use Log out instead.</p>
           {config.google && <button className="button secondary account-actions" disabled={busy} onClick={() => void run(async () => {
             const { next } = await request("google?purpose=delete", "POST");
             window.location.assign(next);
@@ -189,6 +198,9 @@ export function Account({ page }: { page: AccountPage }) {
       {verification && <button className="button primary account-actions" disabled={busy} onClick={() => void run(async () => { const result = await request("verify", "POST", verification); navigate(result.next); })}>Continue with this link</button>}
       <p className="entry-link"><a href="/resend/">Request another confirmation</a> · <a href="/recovery/">Request another recovery link</a></p>
     </> : <>
+      {page === "recovery" && <p>Enter the email you use for Lessa. If the account can be recovered, we’ll send a link to choose a new password. Check your spam folder too.</p>}
+      {page === "resend" && <p>Still waiting for confirmation? Request a fresh email, then open the newest link in your inbox.</p>}
+      {page === "reset" && <p>Choose a new password for your next sign-in. Your saved learning stays in your account.</p>}
       {page === "signup" && <><p>Create your individual workspace for the limited adult pilot.</p><ul className="signup-benefits"><li>Return to saved classes</li><li>Keep whiteboards and practice together</li></ul><p className="signup-note">The pilot uses scripted chat. After signup, follow the confirmation instructions to set up your workspace.</p></>}
       <form className="account-form" onSubmit={submit}>
         {page !== "reset" && <label>Email address<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>}
@@ -196,6 +208,8 @@ export function Account({ page }: { page: AccountPage }) {
         {page === "signup" && <><label className="check"><input name="adult" type="checkbox" required />I’m 18 or older and agree to the limited adult pilot terms.</label><a className="text-cta terms-link" href="/terms/" target="_blank" rel="noopener noreferrer">Read the terms (opens in a new tab)</a></>}
         <button className="button primary" disabled={busy}>{({ login: "Log in", signup: "Create account", recovery: "Send recovery link", resend: "Resend confirmation", reset: "Save new password" })[page]}</button>
       </form>
+      {busy && <p role="status" className="saving-note">Please wait while we complete your request…</p>}
+      {(page === "recovery" || page === "resend" || page === "reset") && <p className="entry-link"><a href="/login/">Back to log in</a></p>}
       {page === "login" && <p className="entry-link"><a href="/recovery/">Forgot your password?</a> · <a href="/resend/">Resend confirmation</a> · <a href="/signup/">Create an account</a></p>}
       {page === "signup" && <p className="entry-link"><a href="/login/">Already have an account? Log in</a> · <a href="/resend/">Resend confirmation</a></p>}
       {(page === "login" || page === "signup") && config.google && <button className="button secondary account-actions" disabled={busy} onClick={() => void run(async () => {

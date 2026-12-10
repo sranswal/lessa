@@ -28,7 +28,92 @@ list should contain only student_id and digest.
 
 Run schema changes once with a separately injected owner DSN and `LESSA_POSTGRES_MIGRATE=true`. Review every table and sequence added by a migration before extending runtime grants or RLS policies. Runtime role RLS permits its approved table operations. FastAPI remains responsible for per-learner ownership. Never grant the runtime policies to Data API roles.
 
-Keep the current direct connection and existing per-process psycopg pool of one to five connections. Before scaling, budget the total database connections across workers and migrations. Use the Supabase session pooler on IPv4-only hosts if required and test its certificate and role-specific username independently. Stateful WebSockets and the in-memory authorization limiters still need multi-instance coordination. No pooler mode was changed here. [Supabase TLS](https://supabase.com/docs/guides/platform/ssl-enforcement)
+Keep the existing per-process psycopg pool of one to five connections. For Render's IPv4 network, use the Session Pooler cutover below; the direct connection remains suitable for a separately authorized migration environment with compatible networking. Before scaling, budget the total database connections across workers and migrations. Stateful WebSockets and the in-memory authorization limiters still need multi-instance coordination. [Supabase TLS](https://supabase.com/docs/guides/platform/ssl-enforcement)
+
+## Render Session Pooler cutover
+
+For project `njqyhzarvbhnkyxwqelx`, the dashboard-confirmed Session Pooler is
+`aws-1-ap-southeast-1.pooler.supabase.com:5432`, database `postgres`. Local checks
+on 9 December 2026 verified IPv4 connectivity and `sslmode=verify-full` with the
+downloaded `supabase-ca.crt`. Both an unrelated CA and a mismatched hostname were
+rejected by certificate validation; the correct connection passed again afterward.
+
+The prior Render username was `postgres`; the restricted role did not exist.
+With explicit owner approval, `backend/runtime_role.sql` was applied and a newly
+generated SCRAM password set for `lessa_runtime`, with LOGIN enabled. A separate
+connection as `lessa_runtime.njqyhzarvbhnkyxwqelx` passed the runtime preflight.
+Its effective PostgreSQL identity is `lessa_runtime`, without elevated role flags,
+schema CREATE or migration-marker INSERT. The private and identity schema markers
+are version 1, all 29 application tables have RLS, and browser roles still lack
+private-schema USAGE. These checks do not claim exhaustive grant or browser testing.
+
+The candidate DSNs are stored outside Git in an owner-protected local file;
+credentials are never included in this runbook. Render cutover was verified on
+9 December 2026: deploy `dep-dccdlap42hec73d2its0` became live after both teaching
+provider values were cleared. Application startup completed; `/health` returned
+200 with PostgreSQL storage and scripted mode, and `/` and `/app/` returned 200.
+Authenticated learner journeys and live WSS were not exercised by this smoke check.
+
+1. Open that project in Supabase, choose **Connect → Session pooler**, and record
+   the exact hostname, database and port (5432). Do not infer the hostname from
+   the region or substitute the transaction pooler (6543).
+2. Use `lessa_runtime.njqyhzarvbhnkyxwqelx` as the pooler routing username and the
+   approved **lessa_runtime** password. The effective PostgreSQL role must still
+   be `lessa_runtime`; do not use the dashboard's default `postgres` credential,
+   reset passwords, or create roles as part of this network change.
+3. Verify the trust bundle for the actual pooler endpoint. Keep `sslmode=verify-full`
+   and an absolute, readable `sslrootcert` path. Do not assume that a certificate
+   downloaded for the direct database endpoint also trusts the pooler. Obtain
+   the appropriate CA chain from the provider if verification fails; never fall
+   back to `require` or disable hostname checks.
+4. In a protected local process, set `LESSA_SESSION_POOLER_URL` to the candidate
+   DSN with the **local** absolute CA path and set `LESSA_SUPABASE_PROJECT_REF` to
+   `njqyhzarvbhnkyxwqelx`. From `backend`, run `python -m preflight_pooler` using
+   the backend environment. The command does not load `.env`, print the DSN,
+   run migrations, or write application data. It verifies TLS on the client-to-pooler
+   connection and reuses the application's restricted-role and schema-marker checks
+   in a read-only transaction. This is not a complete audit of all database grants.
+5. Perform the wrong-CA and wrong-hostname negative checks described below with
+   that same endpoint and credential, then repeat the successful preflight. A
+   network failure does not prove certificate rejection. Keep credentials out of
+   shell history and test output.
+6. Update only Render's `DATABASE_URL` with the verified candidate, replacing the
+   local CA path with the deployed secret-file path. If the existing trust file
+   does not contain the verified pooler CA, upload the verified public CA bundle
+   as a Render secret file first. Preserve other services and environment groups.
+
+The required Render configuration is:
+
+| Setting | Required value |
+| --- | --- |
+| `DATABASE_URL` | Verified Session Pooler DSN as described below |
+| `LESSA_POSTGRES_REQUIRE_VERIFY_FULL` | `true` (also forced by the pilot) |
+| `LESSA_POSTGRES_RUNTIME_ROLE` | `lessa_runtime` (forced by the pilot) |
+| `LESSA_POSTGRES_MIGRATE` | `false` |
+| `LESSA_POSTGRES_SCHEMA` | `lessa` |
+| `LESSA_DB_PATH` | Absent |
+| `GEMINI_API_KEY`, `LIVEAVATAR_API_KEY` | Absent or empty |
+
+Verified endpoint configuration below; substitute only the approved runtime
+password through the protected secret workflow, never a `postgres` password:
+
+```text
+host=aws-1-ap-southeast-1.pooler.supabase.com port=5432 dbname=postgres user=lessa_runtime.njqyhzarvbhnkyxwqelx password=<runtime-password> sslmode=verify-full sslrootcert=/etc/secrets/supabase-ca.crt gssencmode=disable connect_timeout=12
+```
+
+Use `psycopg.conninfo.make_conninfo` or correct URI percent-encoding when building
+the secret value; passwords may contain spaces, quotes or reserved characters.
+Preserve Supabase Auth, session encryption, canonical origin, scripted mode and
+legacy-WebSocket restrictions. The two `LESSA_SESSION_POOLER_URL` and
+`LESSA_SUPABASE_PROJECT_REF` inputs are local preflight inputs, not new runtime
+settings. The application still reads only `DATABASE_URL`.
+
+Save and deploy the corrected environment with the existing build/start commands.
+Do not merely restart an older deployment. Wait for Render to report `live`, then
+verify `/health`, `/`, `/app/`, managed authentication and authenticated WSS.
+Check startup logs for connection, TLS, role or schema failures. Preserve the
+previous secret in an approved secret store for rollback; note that restoring
+the direct IPv6 endpoint will also restore the known network failure.
 
 ## Staging acceptance
 

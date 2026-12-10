@@ -38,8 +38,16 @@ def configure():
         raise ValueError("Configure the dedicated Supabase provider and session encryption.")
     if os.getenv("LESSA_POSTGRES_MIGRATE", "false") != "false":
         raise ValueError("Apply migrations with the separate migration connection before startup.")
-    if os.getenv("GEMINI_API_KEY") or os.getenv("LIVEAVATAR_API_KEY"):
-        raise ValueError("Teaching provider credentials must be absent from the scripted pilot.")
+    provider_keys = [
+        name for name in ("GEMINI_API_KEY", "LIVEAVATAR_API_KEY") if os.getenv(name)
+    ]
+    if provider_keys:
+        raise ValueError(
+            "Teaching provider credentials must be absent from the scripted pilot. "
+            "Remove these nonempty environment variables from the pilot service: "
+            + ", ".join(provider_keys)
+            + ". Keep provider credentials in a separate authorized live environment."
+        )
     os.environ.update(
         PYTHON_DOTENV_DISABLED="1",
         LESSA_POSTGRES_MIGRATE="false",
