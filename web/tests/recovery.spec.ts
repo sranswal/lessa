@@ -39,7 +39,10 @@ async function ask(page: Page, text: string) {
   }
   await expect(composer).toBeFocused();
   await page.keyboard.press('Control+A');
-  await page.keyboard.type(text);
+  // Insert one input event so Flutter's asynchronous editing-state updates
+  // cannot overwrite a partially typed prefix. Keep the exact-value assertion
+  // before submitting; the keyboard-accessibility test below still types keys.
+  await page.keyboard.insertText(text);
   await expect(composer).toHaveValue(text);
   await page.keyboard.press('Enter');
 }
