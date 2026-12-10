@@ -13,7 +13,7 @@ from front_door import FrontDoor, ROOT
 from app.postgres import validate_verified_tls
 
 
-def configure():
+def configure(*, live=False):
     origin = os.getenv("LESSA_AUTH_ORIGIN", "")
     try:
         url = urlsplit(origin)
@@ -41,7 +41,14 @@ def configure():
     provider_keys = [
         name for name in ("GEMINI_API_KEY", "LIVEAVATAR_API_KEY") if os.getenv(name)
     ]
-    if provider_keys:
+    if live:
+        missing = [name for name in ("GEMINI_API_KEY", "LIVEAVATAR_API_KEY")
+                   if not os.getenv(name, "").strip()]
+        if missing:
+            raise ValueError("Set live provider credentials: " + ", ".join(missing))
+        if os.getenv("LIVEAVATAR_SANDBOX") not in ("true", "false"):
+            raise ValueError("Set LIVEAVATAR_SANDBOX explicitly to true or false.")
+    elif provider_keys:
         raise ValueError(
             "Teaching provider credentials must be absent from the scripted pilot. "
             "Remove these nonempty environment variables from the pilot service: "
@@ -58,13 +65,14 @@ def configure():
         LESSA_ALLOW_LEGACY_WS="false",
         LESSA_IDENTITY_FIXTURE="false",
         LESSA_TEACHER_STUDIO="false",
-        DEMO_MODE="true",
+        LESSA_MANAGED_LIVE=str(live).lower(),
+        DEMO_MODE=str(not live).lower(),
     )
     return url.hostname
 
 
-def application():
-    host = configure()
+def application(*, live=False):
+    host = configure(live=live)
     for path in (ROOT / "web/out/index.html", ROOT / "flutter_client/build/web/index.html"):
         if not path.is_file():
             raise ValueError("The release is missing a frontend bundle.")

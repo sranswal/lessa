@@ -23,7 +23,7 @@ def pilot_settings(tmp_path, monkeypatch):
     for key in ('PYTHON_DOTENV_DISABLED', 'LESSA_POSTGRES_MIGRATE', 'LESSA_POSTGRES_REQUIRE_VERIFY_FULL',
                 'LESSA_POSTGRES_RUNTIME_ROLE', 'LESSA_MANAGED_AUTH', 'LESSA_ALLOWED_ORIGINS',
                 'LESSA_ALLOW_LEGACY_WS', 'LESSA_IDENTITY_FIXTURE', 'LESSA_TEACHER_STUDIO', 'DEMO_MODE',
-                'LESSA_DB_PATH', 'GEMINI_API_KEY', 'LIVEAVATAR_API_KEY'):
+                'LESSA_DB_PATH', 'GEMINI_API_KEY', 'LIVEAVATAR_API_KEY', 'LESSA_MANAGED_LIVE'):
         monkeypatch.delenv(key, raising=False)
         if key not in ('LESSA_DB_PATH', 'GEMINI_API_KEY', 'LIVEAVATAR_API_KEY'):
             monkeypatch.setenv(key, 'false')
@@ -53,6 +53,7 @@ def test_pilot_forces_scripted_policy(pilot_settings):
     assert os.environ['LESSA_POSTGRES_REQUIRE_VERIFY_FULL'] == 'true'
     assert os.environ['LESSA_POSTGRES_MIGRATE'] == 'false'
     assert os.environ['DEMO_MODE'] == 'true'
+    assert os.environ['LESSA_MANAGED_LIVE'] == 'false'
     assert os.environ['LESSA_ALLOW_LEGACY_WS'] == 'false'
 
 

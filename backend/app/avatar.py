@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 
 from .workspace import current_student, db, owned_thread
 from .subject_teachers import SANDBOX_AVATAR_ID, subject_teacher
+from .runtime_policy import scripted_teaching
 
 router = APIRouter(prefix='/api')
 API = 'https://api.liveavatar.com/v1/sessions'
@@ -84,7 +85,7 @@ async def close_avatar_sessions():
 @router.post('/threads/{thread_id}/avatar')
 async def start_avatar(thread_id: str, response: Response, revision: int | None = None,
                        student=Depends(current_student)):
-    if student.get('managed'):
+    if student.get('managed') and scripted_teaching(True):
         raise HTTPException(404, 'Live teacher video is unavailable in the pilot.')
     with db() as conn:
         thread = owned_thread(conn, student['id'], thread_id)

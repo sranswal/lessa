@@ -13,6 +13,9 @@ flowchart LR
 
 ## Render native Python service
 
+For hosted Gemini and LiveAvatar with managed accounts, use the separate
+[live Render deployment](render-live.md). The instructions below retain the scripted pilot.
+
 Use branch `main`, leave **Root Directory** empty, and set `PYTHON_VERSION=3.12.16`
 and `NODE_VERSION=24.21.0`. Set **Build Command** to:
 
@@ -54,9 +57,9 @@ See [Render environment configuration](https://render.com/docs/configure-environ
 Setting `DEMO_MODE=false` does not enable live teaching through this launcher:
 it forces scripted mode, managed authentication, verified database TLS and
 disabled legacy WebSockets. Do not remove the credential guard or switch to
-`app.main:app` to bypass this error. Gemini Live and LiveAvatar remain available
-in a separate authorized development environment as described in the
-[voice and video guide](../guides/voice-and-video.md).
+`app.main:app` to bypass this error. To enable hosted Gemini and LiveAvatar,
+use the explicit [live deployment launcher](render-live.md), which preserves
+the managed authentication and database boundary.
 
 After updating commands, deploy the latest commit to rebuild the application;
 restarting an old artifact does not install missing dependencies. Verify health,

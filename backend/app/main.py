@@ -18,6 +18,7 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
 from .adaptive_demo import OBJECTIVES, adaptive_demo
+from .runtime_policy import scripted_teaching
 from .avatar import close_avatar_sessions, router as avatar_router
 from . import curriculum, learner
 from .board import BOARD_TOOLS, HighlightEvent, tool_to_board_events, validate_targets
@@ -776,7 +777,7 @@ async def lesson_ws(ws: WebSocket, topic: str = 'Pythagorean theorem', mode: str
     await ws.accept(subprotocol='lessa.v1' if thread else None)
     lock = asyncio.Lock()
     topic = topic.strip()[:120] or 'Pythagorean theorem'
-    demo_only = managed or health()['demo_mode']
+    demo_only = scripted_teaching(managed)
     log.info('Lesson WebSocket opened')
     run = None
     try:

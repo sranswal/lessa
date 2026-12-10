@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, SecretStr
 from . import curriculum, learner
 from .identity_schema import migrate as migrate_identity
 from .question_generation import generate_or_fallback
+from .runtime_policy import scripted_teaching
 from .subject_teachers import TEACHERS, scope_topic, subject_teacher
 
 router = APIRouter(prefix='/api')
@@ -800,7 +801,7 @@ def get_thread(thread_id: str, student=Depends(current_student)):
         )
         return {**thread, 'teacher': subject_teacher(conn, thread['subject_id']).public(),
                 'messages': [dict(m) for m in messages],
-                'demo_mode': bool(student.get('managed')) or os.getenv('DEMO_MODE', 'true').lower() == 'true',
+                'demo_mode': scripted_teaching(student.get('managed')),
                 'context': previous_context(conn, thread_id), 'runs': [dict(r) for r in runs],
                 'board': board_document(conn, thread_id),
                 'learner': learning, 'recap': lesson_recap(conn, thread, learning)}

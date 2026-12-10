@@ -38,12 +38,12 @@ export default async function PublicPage({ params }: Props) {
     return <article className="section shell policy"><p className="eyebrow">Current pilot information</p><h1>{routes[route]}</h1>
       {route === "privacy" ? <>
         <h2>Public preview</h2><p>The lesson uses fictional examples and works without signing in. It uses no microphone, analytics, or AI provider requests.</p>
-        <h2>Your learning workspace</h2><p>When accounts are enabled, Lessa saves your profile preferences, class messages, whiteboards and practice results so you can return to your learning. The hosted pilot uses scripted chat. Local test fixtures use synthetic accounts and a separate database.</p>
+        <h2>Your learning workspace</h2><p>When accounts are enabled, Lessa saves your profile preferences, class messages, whiteboards and practice results so you can return to your learning. Scripted deployments use demo chat; live deployments enable provider-backed lessons. Local test fixtures use synthetic accounts and a separate database.</p>
         <h2>Account controls</h2><p>You can update preferences, log out or request account deletion from <a href="/settings/">account settings</a>. Deletion ends account access and removes classes, preferences and assessments from the application. Retained backups follow the operator’s retention policy; this page does not promise an immediate backup purge.</p>
-        <h2>Voice and video</h2><p>Live modes in separately authorized development setups may send voice or text and limited lesson context to a provider. They are not enabled by selecting a preference in the scripted pilot.</p>
+        <h2>Voice and video</h2><p>When live teaching is enabled, voice or text and lesson context are sent to Gemini to generate responses. Video mode sends teacher audio to LiveAvatar for animation and uses LiveKit to deliver video. Microphone access requires your browser permission. Selecting a preference alone does not start a live session.</p>
       </> : <>
         <h2>Access</h2><p>The public sample lesson needs no account. Where signup is enabled, personal workspaces are part of a limited pilot for adults aged 18 or older. Studying Class 10 material does not change that age requirement.</p>
-        <h2>Current experience</h2><p>The hosted pilot uses scripted chat. Saved language and classroom-mode preferences do not activate live voice or video. Broader learner access and live-provider use remain subject to separate review.</p>
+        <h2>Current experience</h2><p>Available classroom modes depend on this deployment. Scripted chat uses prepared examples; live lessons use AI providers and may make mistakes. Check important answers. Saved language and classroom-mode preferences do not start voice or video sessions.</p>
         <h2>Using explanations</h2><p>Explanations can contain errors. Check important answers and use Lessa for learning and practice. The pilot does not guarantee educational outcomes.</p>
       </>}
       <a href="/demo/">Open the classroom preview</a>

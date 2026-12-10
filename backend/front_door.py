@@ -90,6 +90,7 @@ def main():
             "LESSA_ALLOWED_ORIGINS": ORIGIN,
             "LESSA_ALLOW_LEGACY_WS": "false",
             "DEMO_MODE": "true",
+            "LESSA_MANAGED_LIVE": "false",
             "GEMINI_API_KEY": "",
             "LIVEAVATAR_API_KEY": "",
             "LESSA_TEACHER_STUDIO": "false",
